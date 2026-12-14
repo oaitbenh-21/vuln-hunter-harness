@@ -1,0 +1,45 @@
+{
+  "name": "vulnhunter",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VulnHunter agentic bug-bounty harness and control panel",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "agents:sync": "python3 scripts/sync_agents.py",
+    "engine": "python3 scripts/vh"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.16",
+    "@opencode-ai/plugin": "1.19.6",
+    "@tanstack/react-query": "^5.108.7",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "recharts": "^3.11.3",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,426 @@
+"""Program scope parsing and the deterministic authorization guard.
+
+Every outbound request in VulnHunter passes through :class:`ScopeGuard`. The guard
+is intentionally conservative: when the program is not explicitly authorized, or a
+host does not match an in-scope pattern (and is not excluded), the request is
+denied. Exclusions always win over inclusions.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import ipaddress
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+from urllib.parse import urlparse
+
+from .utils import (
+    host_in_cidr,
+    is_private_host,
+    normalize_host,
+    read_text,
+    strip_port,
+    url_host,
+)
+
+
+IN_SCOPE_HEADINGS = ("in scope", "in-scope", "allowed", "targets", "assets", "included")
+OUT_SCOPE_HEADINGS = ("out of scope", "out-of-scope", "excluded", "prohibited", "not in scope", "deny")
+
+
+@dataclass
+class ScopeDecision:
+    allowed: bool
+    reason: str
+    host: str = ""
+    matched_pattern: str = ""
+
+    def __bool__(self) -> bool:
+        return self.allowed
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "allowed": self.allowed,
+            "reason": self.reason,
+            "host": self.host,
+            "matched_pattern": self.matched_pattern,
+        }
+
+
+@dataclass
+class Scope:
+    program: str = ""
+    platform: str = ""
+    authorized: bool = False
+    authorization_reference: str = ""
+    in_scope: list[str] = field(default_factory=list)
+    out_of_scope: list[str] = field(default_factory=list)
+    rules: list[str] = field(default_factory=list)
+    forbidden_actions: list[str] = field(default_factory=list)
+    rps: float = 5.0
+    concurrency: int = 3
+    max_requests_per_minute: int = 120
+    max_retries: int = 2
+    timeout: float = 15.0
+    notes: str = ""
+    source_files: list[str] = field(default_factory=list)
+
+    # -- parsing -----------------------------------------------------------
+    @classmethod
+    def from_directory(cls, program_dir: str | Path) -> "Scope":
+        d = Path(program_dir)
+        if not d.exists():
+            raise FileNotFoundError(f"Program directory not found: {d}")
+
+        scope_json = d / "scope.json"
+        if scope_json.exists():
+            return cls.from_json(scope_json)
+
+        scope = cls()
+        scope.program = d.name
+        scope.source_files = []
+        for name in ("program.md", "scope.md", "out_of_scope.md", "rules.md"):
+            f = d / name
+            if not f.exists():
+                continue
+            scope.source_files.append(str(f))
+            text = _strip_html_comments(read_text(f))
+            if name == "out_of_scope.md":
+                scope.out_of_scope.extend(_parse_bullets(text, default_section="out"))
+            elif name == "rules.md":
+                scope.rules.extend(_parse_bullets(text, default_section="rules"))
+                scope.forbidden_actions.extend(_parse_bullets(text, default_section="forbidden"))
+            elif name == "program.md":
+                meta = _parse_meta(text)
+                scope.program = meta.get("program", scope.program) or scope.program
+                scope.platform = meta.get("platform", scope.platform)
+                scope.notes = text
+            else:  # scope.md
+                scope.in_scope.extend(_parse_bullets(text, default_section="in"))
+                scope.out_of_scope.extend(_parse_scoped_bullets(text, OUT_SCOPE_HEADINGS))
+                meta = _parse_meta(text)
+                scope.authorized = _as_bool(meta.get("authorized"), scope.authorized)
+                scope.authorization_reference = meta.get(
+                    "authorization_reference", scope.authorization_reference
+                )
+                scope.program = meta.get("program", scope.program) or scope.program
+                scope.platform = meta.get("platform", scope.platform)
+                scope.rps = float(meta.get("rps", scope.rps))
+                scope.concurrency = int(meta.get("concurrency", scope.concurrency))
+                scope.max_requests_per_minute = int(
+                    meta.get("max_requests_per_minute", meta.get("max_rpm", scope.max_requests_per_minute))
+                )
+                scope.max_retries = int(meta.get("max_retries", scope.max_retries))
+                scope.timeout = float(meta.get("timeout", scope.timeout))
+
+        scope.in_scope = _clean_patterns(scope.in_scope)
+        scope.out_of_scope = _clean_patterns(scope.out_of_scope)
+        return scope
+
+    @classmethod
+    def from_json(cls, path: str | Path) -> "Scope":
+        data = json.loads(read_text(path) or "{}")
+        scope = cls(
+            program=data.get("program", ""),
+            platform=data.get("platform", ""),
+            authorized=bool(data.get("authorized", False)),
+            authorization_reference=data.get("authorization_reference", ""),
+            in_scope=list(data.get("in_scope", [])),
+            out_of_scope=list(data.get("out_of_scope", [])),
+            rules=list(data.get("rules", [])),
+            forbidden_actions=list(data.get("forbidden_actions", [])),
+            rps=float(data.get("rps", 5.0)),
+            concurrency=int(data.get("concurrency", 3)),
+            max_requests_per_minute=int(data.get("max_requests_per_minute", 120)),
+            max_retries=int(data.get("max_retries", 2)),
+            timeout=float(data.get("timeout", 15.0)),
+            notes=data.get("notes", ""),
+            source_files=[str(path)],
+        )
+        scope.in_scope = _clean_patterns(scope.in_scope)
+        scope.out_of_scope = _clean_patterns(scope.out_of_scope)
+        return scope
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "program": self.program,
+            "platform": self.platform,
+            "authorized": self.authorized,
+            "authorization_reference": self.authorization_reference,
+            "in_scope": self.in_scope,
+            "out_of_scope": self.out_of_scope,
+            "rules": self.rules,
+            "forbidden_actions": self.forbidden_actions,
+            "rps": self.rps,
+            "concurrency": self.concurrency,
+            "max_requests_per_minute": self.max_requests_per_minute,
+            "max_retries": self.max_retries,
+            "timeout": self.timeout,
+            "notes": self.notes,
+            "source_files": self.source_files,
+        }
+
+    # -- matching ----------------------------------------------------------
+    def is_excluded(self, host: str, url: str = "") -> tuple[bool, str]:
+        for pattern in self.out_of_scope:
+            if _pattern_matches(pattern, host, url):
+                return True, pattern
+        return False, ""
+
+    def is_included(self, host: str, url: str = "") -> tuple[bool, str]:
+        for pattern in self.in_scope:
+            if _pattern_matches(pattern, host, url):
+                return True, pattern
+        return False, ""
+
+    def check(self, target: str) -> ScopeDecision:
+        """Return whether an outbound request to *target* (URL or host) is allowed."""
+        host, url = _target_parts(target)
+        if not host:
+            return ScopeDecision(False, "could not parse target host", host)
+
+        excluded, pattern = self.is_excluded(host, url)
+        if excluded:
+            return ScopeDecision(False, f"host matches out-of-scope pattern '{pattern}'", host, pattern)
+
+        if not self.authorized:
+            return ScopeDecision(
+                False,
+                "program is not marked authorized (set 'authorized: true' only after you have "
+                "explicit permission to test)",
+                host,
+            )
+
+        included, pattern = self.is_included(host, url)
+        if not included:
+            return ScopeDecision(False, "host is not covered by any in-scope pattern", host)
+
+        if is_private_host(host) and not _explicitly_scoped(self.in_scope, host, url):
+            return ScopeDecision(False, "private/loopback target is not explicitly listed in scope", host)
+
+        return ScopeDecision(True, f"in scope via '{pattern}'", host, pattern)
+
+    def require(self, target: str) -> ScopeDecision:
+        decision = self.check(target)
+        if not decision.allowed:
+            raise ScopeViolation(target, decision.reason)
+        return decision
+
+
+class ScopeViolation(RuntimeError):
+    def __init__(self, target: str, reason: str) -> None:
+        super().__init__(f"BLOCKED {target}: {reason}")
+        self.target = target
+        self.reason = reason
+
+
+# ---------------------------------------------------------------------------
+# parsing helpers
+# ---------------------------------------------------------------------------
+
+
+def _strip_html_comments(text: str) -> str:
+    """Remove HTML comment blocks so documentation examples are not parsed as scope."""
+    return re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+
+
+def _as_bool(value: object, default: bool = False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "y", "authorized", "approved"}
+
+
+def _clean_patterns(patterns: Iterable[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in patterns:
+        p = _clean_pattern(raw)
+        if not p:
+            continue
+        if p.lower().startswith(("in scope", "out of scope", "authorization", "rate limits")):
+            continue
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def _clean_pattern(raw: str) -> str:
+    p = (raw or "").strip()
+    # Strip markdown emphasis/underscore artifacts but never the leading `*` of a
+    # wildcard pattern such as `*.example.com`.
+    p = p.strip("`-_ \t")
+    p = re.sub(r"\s+#.*$", "", p)  # trailing hash comment
+    p = re.sub(r"\s+\(.*?\)\s*$", "", p)  # trailing parenthetical
+    p = p.strip().strip("`-_ ")
+    # Collapse markdown bold/italic markers only when they are not wildcards.
+    if p.startswith("**") and p.endswith("**") and not p.startswith("**."):
+        p = p[2:-2]
+    elif p.startswith("*") and p.endswith("*") and len(p) > 1 and not p.startswith("*."):
+        p = p[1:-1]
+    return p
+
+
+def _parse_meta(text: str) -> dict[str, str]:
+    meta: dict[str, str] = {}
+    for line in text.splitlines():
+        m = re.match(r"^\s*([A-Za-z][A-Za-z0-9_ -]{1,40})\s*[:=]\s*(.+?)\s*$", line)
+        if not m:
+            continue
+        key = m.group(1).strip().lower().replace(" ", "_").replace("-", "_")
+        value = m.group(2).strip().strip("`\"'")
+        if key in {
+            "program",
+            "platform",
+            "authorized",
+            "authorization_reference",
+            "rps",
+            "concurrency",
+            "max_requests_per_minute",
+            "max_rpm",
+            "max_retries",
+            "timeout",
+        }:
+            meta[key] = value
+    return meta
+
+
+def _split_sections(text: str) -> list[tuple[str, list[str]]]:
+    """Split markdown into (lowercased heading, lines)."""
+    sections: list[tuple[str, list[str]]] = [("", [])]
+    for line in text.splitlines():
+        if re.match(r"^\s{0,3}#{1,6}\s+", line):
+            heading = re.sub(r"^\s{0,3}#{1,6}\s+", "", line).strip().lower()
+            sections.append((heading, []))
+        else:
+            sections[-1][1].append(line)
+    return sections
+
+
+def _parse_bullets(text: str, default_section: str = "in") -> list[str]:
+    section = default_section
+    out: list[str] = []
+    for heading, lines in _split_sections(text):
+        if heading:
+            if any(k in heading for k in OUT_SCOPE_HEADINGS):
+                section = "out"
+            elif any(k in heading for k in IN_SCOPE_HEADINGS):
+                section = "in"
+            elif "forbid" in heading or "prohibit" in heading or "not allowed" in heading:
+                section = "forbidden"
+            elif "rule" in heading:
+                section = "rules"
+            else:
+                section = "other"
+        for line in lines:
+            if not re.match(r"^\s*[-*+]\s+", line):
+                continue
+            if section != default_section:
+                continue
+            value = re.sub(r"^\s*[-*+]\s+", "", line).strip()
+            if value:
+                out.append(value)
+    return out
+
+
+def _parse_scoped_bullets(text: str, headings: tuple[str, ...]) -> list[str]:
+    out: list[str] = []
+    for heading, lines in _split_sections(text):
+        if not any(k in heading for k in headings):
+            continue
+        for line in lines:
+            if re.match(r"^\s*[-*+]\s+", line):
+                out.append(re.sub(r"^\s*[-*+]\s+", "", line).strip())
+    return out
+
+
+def _target_parts(target: str) -> tuple[str, str]:
+    target = (target or "").strip()
+    if not target:
+        return "", ""
+    if "://" in target:
+        try:
+            parsed = urlparse(target)
+        except ValueError:
+            return "", target
+        return normalize_host(parsed.hostname or ""), target
+    # bare host[:port][/path]
+    if target.startswith("//"):
+        return url_host("http:" + target), target
+    host = target.split("/", 1)[0]
+    return strip_port(host), target
+
+
+def _pattern_matches(pattern: str, host: str, url: str) -> bool:
+    p = (pattern or "").strip().lower()
+    if not p:
+        return False
+    h = normalize_host(host)
+
+    # explicit exact-domain marker
+    if p.startswith("="):
+        return h == normalize_host(p[1:])
+
+    # URL patterns
+    if p.startswith(("http://", "https://")):
+        candidate = url or ("https://" + h)
+        return fnmatch.fnmatchcase(candidate.lower(), p) or fnmatch.fnmatchcase(
+            candidate.lower().rstrip("/"), p.rstrip("/")
+        )
+
+    # CIDR / IP
+    try:
+        ipaddress.ip_network(p, strict=False)
+        return host_in_cidr(h, p)
+    except ValueError:
+        pass
+    try:
+        ipaddress.ip_address(p)
+        return h == p
+    except ValueError:
+        pass
+
+    # wildcard subdomain: `*.example.com` matches subdomains only, not the apex
+    if p.startswith("*."):
+        suffix = p[2:]
+        return h.endswith("." + suffix)
+
+    # path-only pattern -> compare against URL path/prefix
+    if "/" in p and not p.startswith("*"):
+        candidate = url.lower()
+        return candidate.startswith(p) or ("/" + p) in candidate
+
+    # bare domain: match host and subdomains
+    if "*" in p or "?" in p:
+        return fnmatch.fnmatchcase(h, p)
+    return h == p or h.endswith("." + p)
+
+
+def _explicitly_scoped(patterns: list[str], host: str, url: str) -> bool:
+    h = normalize_host(host)
+    for p in patterns:
+        pl = p.lower()
+        if pl.startswith(("http://", "https://")):
+            if h in pl:
+                return True
+        elif pl.startswith(("=", "*")) or "/" in pl:
+            if _pattern_matches(p, h, url):
+                return True
+        elif pl == h or pl == strip_port(h) or h.endswith("." + pl):
+            return True
+        else:
+            try:
+                if ipaddress.ip_address(pl) == ipaddress.ip_address(h):
+                    return True
+            except ValueError:
+                try:
+                    if ipaddress.ip_address(h) in ipaddress.ip_network(pl, strict=False):
+                        return True
+                except ValueError:
+                    continue
+    return False

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "password": {
+    "salt": "5f7553f5b228ff64652257201d642014",
+    "hash": "1cc51b98b75256513ba2db9c25d990f3e3db1a8c07c1a6f92cf28a793e4c6b71c6316dbabc685c8ce8bcf396f5b56cb33da875e1a57d0a03229e18de05125faf",
+    "n": 16384,
+    "r": 8,
+    "p": 1
+  },
+  "sessionSecret": "da42da88013444cc48ead89208c6a3ce52c8c35f75c8f8b93553e6fb8ae80e57",
+  "createdAt": "2026-12-14T13:13:23.350Z",
+  "updatedAt": "2026-12-14T13:13:23.350Z"
+}

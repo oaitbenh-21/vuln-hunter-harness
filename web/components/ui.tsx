@@ -1,0 +1,229 @@
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, Check, Copy, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {description ? <p className="mt-1 max-w-[70ch] text-sm text-muted">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function Panel({
+  title,
+  action,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={cn("panel min-w-0", className)}>
+      {title ? (
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-medium text-text">{title}</h2>
+          {action}
+        </div>
+      ) : null}
+      <div className={cn("p-4", bodyClassName)}>{children}</div>
+    </section>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number | string;
+  hint?: string;
+}) {
+  return (
+    <div className="panel px-4 py-3">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="stat-value mt-1">{value}</div>
+      {hint ? <div className="mt-1 text-xs text-dim">{hint}</div> : null}
+    </div>
+  );
+}
+
+const TONES = {
+  neutral: "border-border-strong text-muted",
+  accent: "border-accent/40 text-accent bg-[var(--accent-soft)]",
+  ok: "border-ok/40 text-ok bg-[var(--ok-soft)]",
+  warn: "border-warn/40 text-warn bg-[var(--warn-soft)]",
+  danger: "border-danger/40 text-danger bg-[var(--danger-soft)]",
+  critical: "border-critical/50 text-critical bg-[var(--critical-soft)]",
+  info: "border-info/40 text-info bg-[var(--info-soft)]",
+} as const;
+
+export type Tone = keyof typeof TONES;
+
+export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: Tone }) {
+  return <span className={cn("badge", TONES[tone])}>{children}</span>;
+}
+
+const SEVERITY_TONE: Record<string, Tone> = {
+  critical: "critical",
+  high: "danger",
+  medium: "warn",
+  low: "info",
+  informational: "neutral",
+};
+
+export function SeverityBadge({ severity }: { severity: string }) {
+  return <Badge tone={SEVERITY_TONE[severity] ?? "neutral"}>{severity || "unrated"}</Badge>;
+}
+
+const FINDING_STATUS_TONE: Record<string, Tone> = {
+  candidate: "info",
+  needs_review: "warn",
+  validated: "ok",
+  rejected: "neutral",
+  duplicate: "neutral",
+  informational: "neutral",
+};
+
+export function FindingStatusBadge({ status }: { status: string }) {
+  return <Badge tone={FINDING_STATUS_TONE[status] ?? "neutral"}>{status.replace(/_/g, " ")}</Badge>;
+}
+
+const ASSESSMENT_TONE: Record<string, Tone> = {
+  draft: "neutral",
+  running: "accent",
+  completed: "ok",
+  failed: "danger",
+  cancelled: "neutral",
+};
+
+export function AssessmentStatusBadge({ status }: { status: string }) {
+  return (
+    <Badge tone={ASSESSMENT_TONE[status] ?? "neutral"}>
+      {status === "running" ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+      {status}
+    </Badge>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-[var(--radius-sm)] border border-dashed border-border-strong px-5 py-8">
+      <p className="text-sm font-medium text-text">{title}</p>
+      <p className="max-w-[60ch] text-sm text-muted">{description}</p>
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-danger/40 bg-[var(--danger-soft)] px-4 py-3 text-sm text-danger">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <div className="min-w-0">
+        <p className="break-words">{message}</p>
+        {onRetry ? (
+          <button type="button" className="link mt-1 text-xs" onClick={onRetry}>
+            Try again
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function Spinner({ label = "Loading" }: { label?: string }) {
+  return (
+    <div role="status" className="flex items-center gap-2 px-1 py-6 text-sm text-muted">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      {label}
+    </div>
+  );
+}
+
+export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost h-7 min-h-0 px-2 text-xs"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          setCopied(false);
+        }
+      }}
+    >
+      {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <label className="label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+      {hint ? <p className="mt-1 text-xs text-dim">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function Mono({ children }: { children: React.ReactNode }) {
+  return <span className="font-mono text-[0.82rem] text-muted">{children}</span>;
+}
+
+export function Timestamp({ value }: { value?: string | null }) {
+  if (!value) return <span className="text-dim">—</span>;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return <span className="text-dim">—</span>;
+  return (
+    <time dateTime={value} title={date.toISOString()} className="font-mono text-xs text-muted">
+      {date.toLocaleString(undefined, { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
+}

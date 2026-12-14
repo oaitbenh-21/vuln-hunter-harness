@@ -1,0 +1,56 @@
+{
+  "engine": {
+    "target": "target",
+    "programs_dir": "programs",
+    "results_dir": "results",
+    "data_dir": "data",
+    "logs_dir": "logs",
+    "wordlists_dir": "wordlists"
+  },
+  "http": {
+    "user_agent": "VulnHunter/1.0 (authorized security assessment; +https://example.invalid/vulnhunter)",
+    "timeout_seconds": 15,
+    "max_retries": 2,
+    "max_redirects": 5,
+    "max_body_bytes": 2097152,
+    "verify_tls": true,
+    "follow_redirects": false
+  },
+  "safety": {
+    "require_authorization": true,
+    "block_private_targets_unless_scoped": true,
+    "allow_state_changing_methods": false,
+    "max_requests_per_minute": 120,
+    "global_concurrency": 3
+  },
+  "recon": {
+    "providers": ["subfinder", "assetfinder", "amass"],
+    "passive_only": true,
+    "probe_http": true
+  },
+  "dirfinder": {
+    "wordlist": "wordlists/directories.txt",
+    "extensions": [""],
+    "status_allow": [200, 204, 301, 302, 307, 401, 403, 405],
+    "exclude_lengths": [],
+    "concurrency": 3,
+    "max_urls": 2000,
+    "soft_404_samples": 2
+  },
+  "api": {
+    "spec_paths": [
+      "/openapi.json",
+      "/swagger.json",
+      "/swagger/v1/swagger.json",
+      "/api-docs",
+      "/v3/api-docs",
+      "/v2/api-docs",
+      "/api/swagger.json",
+      "/.well-known/openapi.json"
+    ]
+  },
+  "graphql": {
+    "endpoints": ["/graphql", "/api/graphql", "/v1/graphql", "/query", "/gql"],
+    "max_depth": 5
+  }
+}

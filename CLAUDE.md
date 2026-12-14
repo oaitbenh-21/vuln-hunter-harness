@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+VulnHunter is a modular, scope-aware bug bounty research harness: a coordinated
+multi-agent system for planning authorized security assessments, running controlled
+reconnaissance, discovering web/API attack surfaces, validating findings, and
+producing submission-ready reports. A Next.js control panel (`web/`) is the
+operator-facing control plane; a dependency-free Python engine (`scripts/vh`) is
+the execution layer. Nothing is ever submitted, messaged, or filed externally.
+
+> **Use only against systems you are authorized to test.** The engine refuses to
+> send any request until `authorized: true` is set in `programs/<target>/scope.md`
+> and you can point to real written permission.
+
+## The one rule that overrides everything
+
+1. Read `programs/<target>/scope.md`. If `authorized` is not `true`, stop and say so.
+2. Every outbound request goes through the guarded engine (`python3 scripts/vh …`),
+   never through a hand-rolled `curl` against an in-scope or out-of-scope host.
+3. Never perform destructive, state-changing, or resource-exhaustion actions.
+4. Redact secrets and personal data from all evidence, logs, and reports.
+
+The engine enforces (1)–(2) mechanically; (3)–(4) are policy you must uphold.
+
+## Layout
+
+```
+agents/               canonical agent specs (single source of truth)
+.opencode/agents/     native OpenCode agents (generated: make sync)
+.claude/agents/       Claude Code subagents (thin wrappers over agents/)
+.claude/commands/     Claude Code slash commands
+.claude/skills/       project-local skills
+scripts/vulnhunter/   Python engine (stdlib-only) + scripts/vh CLI
+scripts/sync_agents.py  regenerates .opencode/agents from agents/
+web/                  Next.js control panel (app/, lib/, components/, …)
+programs/<target>/    scope.md, out_of_scope.md, program.md, rules.md
+results/<target>/     reconnaissance/, endpoints/, vulnerabilities/, evidence/, reports/
+tools/                MCP integration layers + CLI tool registry docs
+wordlists/            curated discovery lists
+tests/                Python (unittest) suite; TS tests live in web/tests/
+docs/                 agent contract, findings schema, tooling, integrations
+```
+
+## Commands
+
+```bash
+make tools                 # which external tools are installed
+python3 scripts/vh scope show    # read the program scope (safe, read-only)
+python3 scripts/vh plan          # build the assessment plan
+python3 scripts/vh recon --active --domain <root>   # passive-first recon
+python3 scripts/vh status         # progress summary
+python3 scripts/vh report         # generate reports from validated findings
+
+# Web control panel (from web/)
+cd web && npm run dev      # development server
+cd web && npm run build    # production build
+```
+
+## Agents
+
+Nine specialists are defined canonically in `agents/` and surfaced as native
+subagents in both `.opencode/agents/` (OpenCode) and `.claude/agents/` (Claude
+Code). The `.claude/agents/*.md` files are thin, self-contained wrappers that
+delegate the full contract to the canonical spec. Edit `agents/`, then:
+
+```bash
+make sync        # regenerate .opencode/agents
+```
+
+## Development
+
+```bash
+make test         # Python (unittest) + TypeScript (node:test, in web/)
+make test-python  # python3 -m unittest discover -s tests -t .
+make test-ts      # cd web && npm test
+make typecheck    # cd web && npm run typecheck
+make lint         # cd web && npm run lint
+make build        # cd web && npm run build
+```
+
+Python tests live in `tests/test_*.py` (stdlib `unittest`, no dependencies);
+TypeScript tests live in `web/tests/*.test.ts` (`node:test` via tsx).
+
+## Security boundaries
+
+- No arbitrary filesystem access; every path is resolved under the repo root.
+- No arbitrary URL fetching from the panel; target URLs only reach the engine,
+  which enforces scope, rate limits, retries and audit logging.
+- No arbitrary shell execution from the browser; the web layer only invokes an
+  argv allow-list (`lib/engine/exec.ts`).
+- Tool/MCP status is derived from real `PATH`/`opencode.json` checks; nothing is
+  presented as installed without confirmation.
+
+See `AGENTS.md` for the agent-oriented contract and `docs/web-integration.md` for
+the backend ↔ frontend integration map.

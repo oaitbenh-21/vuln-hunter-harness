@@ -1,0 +1,29 @@
+{
+  "assessments": [
+    {
+      "id": "303bc597-129a-4f0b-88a1-641b7b20058f",
+      "program": "as-watson",
+      "target": "as-watson",
+      "name": "as-watson-deep-assessment",
+      "agents": [
+        "planner",
+        "recon",
+        "dir_finder",
+        "web_hunter",
+        "api_hunter",
+        "graphql_hunter",
+        "code_review",
+        "misconfiguration"
+      ],
+      "mode": "deep",
+      "status": "running",
+      "createdAt": "2026-12-14T13:46:36.648Z",
+      "startedAt": "2026-12-14T13:46:48.643Z",
+      "finishedAt": null,
+      "command": "recon as-watson",
+      "exitCode": null,
+      "summary": "[run] planner: Refresh plan\n[ok] planner in 0s\n[run] recon: Recon (active probing)",
+      "output": "[\n  {\n    \"id\": \"f93b7563b7\",\n    \"phase\": \"0-scope\",\n    \"module\": \"scope\",\n    \"agent\": \"planner\",\n    \"description\": \"Confirm authorization, scope and rate limits in programs/<target>/.\",\n    \"priority\": 1,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh scope show\",\n    \"target\": \"\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"498c826394\",\n    \"phase\": \"1-recon\",\n    \"module\": \"recon\",\n    \"agent\": \"recon\",\n    \"description\": \"Enumerate passive subdomains and probe live HTTP services.\",\n    \"priority\": 1,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh recon --active\",\n    \"target\": \"https://adayevrak.watsons.com.tr/\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"ac0a74c033\",\n    \"phase\": \"7-review\",\n    \"module\": \"review\",\n    \"agent\": \"code_review\",\n    \"description\": \"Independently validate every candidate finding with the 7-question gate.\",\n    \"priority\": 1,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh review --all\",\n    \"target\": \"\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"fb8c53e87c\",\n    \"phase\": \"2-surface\",\n    \"module\": \"surface\",\n    \"agent\": \"planner\",\n    \"description\": \"Fingerprint live assets and rank the attack surface (API, GraphQL, auth, uploads).\",\n    \"priority\": 2,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh fingerprint --all\",\n    \"target\": \"https://adayevrak.watsons.com.tr/\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"d5d0f4fe12\",\n    \"phase\": \"3-hardening\",\n    \"module\": \"misconfig\",\n    \"agent\": \"misconfiguration\",\n    \"description\": \"Check security headers, CORS, cookies and TLS on live HTTPS assets.\",\n    \"priority\": 2,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh misconfig --all\",\n    \"target\": \"https://adayevrak.watsons.com.tr/\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"1391d4b5a6\",\n    \"phase\": \"5-api\",\n    \"module\": \"api\",\n    \"agent\": \"api_hunter\",\n    \"description\": \"Fetch OpenAPI/Swagger and review auth, BOLA and mass-assignment surfaces.\",\n    \"priority\": 2,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh api --all\",\n    \"target\": \"https://adayevrak.watsons.com.tr/\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"b80a73ae73\",\n    \"phase\": \"6-web\",\n    \"module\": \"web\",\n    \"agent\": \"web_hunter\",\n    \"description\": \"Hypothesis-driven web testing: XSS, IDOR, access control, SSRF, logic flaws.\",\n    \"priority\": 2,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh web --all\",\n    \"target\": \"https://adayevrak.watsons.com.tr/\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  },\n  {\n    \"id\": \"69bc232455\",\n    \"phase\": \"8-report\",\n    \"module\": \"report\",\n    \"agent\": \"reports\",\n    \"description\": \"Write submission-ready reports for validated findings.\",\n    \"priority\": 2,\n    \"status\": \"pending\",\n    \"command\": \"python3 scripts/vh report --all --min-severity low\",\n    \"target\": \"\",\n    \"notes\": \"\",\n    \"updated_at\": \"2026-12-14T13:46:48Z\"\n  }\n]\n"
+    }
+  ]
+}

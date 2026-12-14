@@ -1,0 +1,46 @@
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+auth/
+secrets/
+
+# Generated assessment output (keep the tree, ignore content)
+results/*/*
+!results/*/.gitkeep
+!results/*/*/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/fingerprints/*
+!data/fingerprints/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+.opencode/node_modules/
+.next/
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local overrides
+config/local.json
+programs/*/credentials.json

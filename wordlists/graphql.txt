@@ -1,0 +1,14 @@
+# GraphQL endpoint candidates.
+graphql
+api/graphql
+v1/graphql
+v2/graphql
+query
+gql
+api/query
+api/gql
+graphiql
+explorer
+playground
+api/explorer
+api/playground

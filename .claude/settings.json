@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "WebSearch",
+      "WebFetch",
+      "Bash(python3 scripts/vh:*)",
+      "Bash(python3 -m unittest:*)",
+      "Bash(python3 scripts/sync_agents.py:*)",
+      "Bash(npm --prefix web run typecheck)",
+      "Bash(npm --prefix web run lint)",
+      "Bash(npm --prefix web test)",
+      "Bash(npm --prefix web run build)"
+    ],
+    "deny": [
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(nmap:*)",
+      "Bash(nuclei:*)",
+      "Bash(ffuf:*)"
+    ]
+  }
+}
