@@ -27,6 +27,7 @@ function FindingsView() {
   const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("all");
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("all");
   const [query, setQuery] = useState(params.get("q") ?? "");
+  const [sort,setSort] = useState('default');
 
   const { data: programs } = usePrograms();
   const { data, error, isLoading, refetch } = useFindings(target || undefined);
@@ -46,17 +47,26 @@ function FindingsView() {
           f.category.toLowerCase().includes(q),
       );
     }
+    if (sort === 'severity') {
+      const rank = (value:string) => {
+        const index = SEVERITIES.findIndex(level=>level===value);
+        return index > 0 ? index : SEVERITIES.length;
+      };
+      return [...rows].sort((a,b)=>rank(a.severity)-rank(b.severity));
+    }
+    if (sort === 'confidence') return [...rows].sort((a,b)=>b.confidence-a.confidence);
+    if (sort === 'title') return [...rows].sort((a,b)=>a.title.localeCompare(b.title));
     return rows;
-  }, [data, severity, status, query]);
+  }, [data, severity, status, query, sort]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Findings"
-        description="Candidates produced by the engine and manual testing. Validation is a separate, human-confirmed step — nothing here is submitted anywhere."
+        description="Review engine and manual findings. Validation requires human review. Nothing is submitted externally."
       />
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
         <div>
           <label className="label" htmlFor="filter-target">Program</label>
           <select id="filter-target" className="field" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -78,7 +88,16 @@ function FindingsView() {
             {STATUSES.map((value) => <option key={value} value={value}>{value.replace(/_/g, " ")}</option>)}
           </select>
         </div>
-        <div className="min-w-[14rem] flex-1">
+        <div>
+          <label className="label" htmlFor="order">Sort by</label>
+          <select id="order" className="field" value={sort} onChange={e=>setSort(e.target.value)}>
+            <option value="default">Default order</option>
+            <option value="severity">Highest severity</option>
+            <option value="confidence">Highest confidence</option>
+            <option value="title">Title A–Z</option>
+          </select>
+        </div>
+        <div className="col-span-2 flex-1 md:min-w-[14rem]">
           <label className="label" htmlFor="filter-query">Search</label>
           <input
             id="filter-query"
@@ -96,7 +115,8 @@ function FindingsView() {
       {data && filtered.length === 0 ? (
         <EmptyState
           title="No findings match"
-          description="Run an assessment or clear the filters. Findings are written by the engine to results/<target>/vulnerabilities/findings.json."
+          description="Findings appear here when they are recorded for a program."
+          action={target || query || status !== 'all' || severity !== 'all' ? <button className="btn" onClick={()=>{setTarget(''); setQuery(''); setStatus('all'); setSeverity('all');}}>Clear filters</button> : null}
         />
       ) : null}
 
@@ -110,6 +130,7 @@ function FindingsView() {
                   <th>Title</th>
                   <th>Program</th>
                   <th>Asset</th>
+                  <th>Confidence</th>
                   <th>Status</th>
                   <th>Updated</th>
                 </tr>
@@ -131,6 +152,7 @@ function FindingsView() {
                     </td>
                     <td><span className="font-mono text-xs text-muted">{finding.target}</span></td>
                     <td><span className="font-mono text-xs text-muted">{finding.asset || "—"}</span></td>
+                    <td className="font-mono text-xs">{finding.confidence}</td>
                     <td><FindingStatusBadge status={finding.status} /></td>
                     <td><Timestamp value={finding.updated_at || finding.created_at} /></td>
                   </tr>
@@ -144,10 +166,15 @@ function FindingsView() {
   );
 }
 
+function SearchResults() {
+  const params = useSearchParams();
+  return <FindingsView key={params.toString()}/>;
+}
+
 export default function FindingsPage() {
   return (
     <Suspense fallback={<Spinner />}>
-      <FindingsView />
+      <SearchResults />
     </Suspense>
   );
 }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Brand } from './brand';
 import {
   Activity,
   Archive,
@@ -12,7 +13,7 @@ import {
   ClipboardCheck,
   Crosshair,
   FileText,
-  Gauge,
+  LayoutDashboard, Network, ChevronRight, Radio, Cpu,
   Layers,
   LogOut,
   Menu,
@@ -27,31 +28,36 @@ import {
 import { cn, relativeTime } from "@/lib/utils";
 import { useEngineStatus, usePrograms } from "@/hooks/use-api";
 import { useLive } from "@/hooks/use-live";
+import { apiMutate } from '@/lib/client/api';
 
 const NAV = [
   {
     heading: "Operations",
     items: [
-      { href: "/", label: "Overview", icon: Gauge },
-      { href: "/programs", label: "Programs", icon: Boxes },
+      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/programs", label: "Programs & scope", icon: Boxes },
       { href: "/assessments", label: "Assessments", icon: ClipboardCheck },
-      { href: "/findings", label: "Vulnerabilities", icon: ShieldAlert },
-      { href: "/reports", label: "Reports", icon: FileText },
+      { href: "/agents", label: "Agents", icon: Layers },
     ],
   },
   {
-    heading: "Surface",
+    heading: "Attack surface",
     items: [
       { href: "/recon", label: "Reconnaissance", icon: Radar },
       { href: "/assets", label: "Assets", icon: Crosshair },
-      { href: "/endpoints", label: "Endpoints", icon: Crosshair },
+      { href: "/endpoints", label: "Endpoints", icon: Network },
+    ],
+  }, {
+    heading: 'Review',
+    items: [
+      { href: "/findings", label: "Findings", icon: ShieldAlert },
       { href: "/evidence", label: "Evidence", icon: Archive },
+      { href: "/reports", label: "Reports", icon: FileText },
     ],
   },
   {
     heading: "System",
     items: [
-      { href: "/agents", label: "Agents", icon: Layers },
       { href: "/tools", label: "Tools", icon: Wrench },
       { href: "/integrations", label: "Integrations", icon: Plug },
       { href: "/wordlists", label: "Wordlists", icon: BookOpen },
@@ -97,15 +103,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const dialog = drawer.current;
+    dialog?.showModal();
+    const desktop = matchMedia('(min-width: 64rem)');
+    const close = () => setOpen(false);
+    desktop.addEventListener('change', close);
+    return () => { desktop.removeEventListener('change', close); dialog?.close(); };
+  }, [open]);
 
   const { data: programs } = usePrograms();
   const { data: engineStatus } = useEngineStatus();
   const live = useLive();
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-    router.push("/login");
-    router.refresh();
+    try {
+      await apiMutate('/api/auth/logout', 'POST');
+      window.location.replace('/login');
+    } catch { setLogoutFailed(true); }
   }
 
   function submitSearch(event: React.FormEvent) {
@@ -120,10 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const nav = (
     <nav className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-4" aria-label="Main">
       <Link href="/" className="flex items-center gap-2 px-2" onClick={() => setOpen(false)}>
-        <span className="grid h-7 w-7 place-items-center rounded-[var(--radius-sm)] bg-accent font-mono text-xs font-bold text-accent-ink">
-          VH
-        </span>
-        <span className="text-sm font-semibold">VulnHunter</span>
+        <Brand />
       </Link>
       <div className="flex flex-1 flex-col gap-5">
         {NAV.map((group) => (
@@ -141,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-sm",
-                        active ? "bg-surface-2 text-text" : "text-muted hover:bg-surface-2 hover:text-text",
+                        active ? "bg-[var(--accent-soft)] text-accent font-medium" : "text-muted hover:bg-surface-2 hover:text-text",
                       )}
                     >
                       <Icon className={cn("h-4 w-4", active ? "text-accent" : "text-dim")} aria-hidden />
@@ -154,6 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ))}
       </div>
+      {logoutFailed && <p role="alert" className="text-danger text-sm">Sign out failed. Please retry.</p>}
       <button type="button" className="btn btn-ghost justify-start" onClick={logout}>
         <LogOut className="h-4 w-4" aria-hidden />
         Sign out
@@ -163,17 +179,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1600px]">
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 border-r border-border bg-raised md:block">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 border-r border-border bg-raised lg:block">
         {nav}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 border-b border-border bg-raised/95 backdrop-blur">
-          <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-border bg-raised/95 backdrop-blur lg:static">
+          <div className="flex h-16 items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
             <button
               type="button"
-              className="btn btn-ghost -ml-2 md:hidden"
+              className="btn btn-ghost -ml-2 px-2 lg:hidden"
               aria-label="Open navigation"
               aria-expanded={open}
               onClick={() => setOpen(true)}
@@ -182,14 +198,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
-              <span className="text-dim">VulnHunter</span>
-              <span className="text-dim" aria-hidden>/</span>
+              <span className="text-dim">{NAV.find(g => g.items.some(i => isActive(pathname,i.href)))?.heading}</span>
+              <ChevronRight size={14} className="text-dim" aria-hidden />
               <span className="truncate font-medium text-text">{title}</span>
             </nav>
-            <span className="text-sm font-semibold text-text md:hidden">VulnHunter</span>
+            <span className="text-sm font-semibold text-text sm:hidden">VulnHunter</span>
 
             <form onSubmit={submitSearch} className="ml-auto flex min-w-0 items-center gap-2">
-              <div className="relative hidden min-w-[12rem] lg:block">
+              <div className="relative hidden min-w-[11rem] xl:block">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" aria-hidden />
                 <input
                   value={search}
@@ -201,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <select
                 aria-label="Open program"
-                className="field hidden h-9 w-40 text-sm sm:block"
+                className="field hidden h-9 w-36 py-0 text-sm md:block"
                 value=""
                 onChange={(e) => e.target.value && router.push(`/programs/${encodeURIComponent(e.target.value)}`)}
               >
@@ -212,12 +228,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </select>
               <span
                 className={cn(
-                  "badge",
-                  engineOk === null ? "" : engineOk ? "border-ok/40 bg-[var(--ok-soft)] text-ok" : "border-danger/40 bg-[var(--danger-soft)] text-danger",
+                  "inline-flex items-center gap-1.5 text-xs whitespace-nowrap sm:ml-2",
+                  engineOk === null ? "text-muted" : engineOk ? "text-ok" : "text-danger",
                 )}
                 title={engineStatus?.version ? `engine ${engineStatus.version}` : "Backend status"}
               >
-                {engineOk === null ? "checking" : engineOk ? "engine ok" : "engine error"}
+                <Cpu size={15} aria-hidden />{engineOk === null ? "Checking" : engineOk ? "Engine OK" : "Engine error"}
               </span>
               <span
                 className={cn(
@@ -226,20 +242,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 title={live.connected ? "Live updates connected" : "Live updates unavailable; showing last synchronized state"}
               >
-                {live.connected ? "live" : live.lastSync ? `synced ${relativeTime(live.lastSync)}` : "offline"}
+                <Radio size={14} aria-hidden />{live.connected ? "Live" : live.lastSync ? relativeTime(live.lastSync) : "Offline"}
               </span>
-              <Link href="/activity" className="btn btn-ghost h-9 min-h-0 px-2" aria-label="Activity log">
+              <Link href="/activity" className="btn btn-ghost hidden h-9 min-h-0 px-2 sm:flex" aria-label="Activity log">
                 <Bell className="h-4 w-4" aria-hidden />
               </Link>
-              <button type="button" className="btn btn-ghost h-9 min-h-0 px-2" onClick={logout} aria-label="Sign out">
-                <LogOut className="h-4 w-4" aria-hidden />
-              </button>
             </form>
           </div>
         </header>
 
         {open ? (
-          <div className="fixed inset-0 z-40 md:hidden">
+          <dialog ref={drawer} aria-label="Navigation" onCancel={() => setOpen(false)} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-text">
             <button
               type="button"
               className="absolute inset-0 bg-black/60"
@@ -247,14 +260,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setOpen(false)}
             />
             <div className="absolute left-0 top-0 h-full w-64 border-r border-border bg-raised">
-              <div className="flex justify-end p-2">
+              <div className="absolute top-1 right-1 p-2">
                 <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} aria-label="Close">
                   <X className="h-4 w-4" aria-hidden />
                 </button>
               </div>
               {nav}
             </div>
-          </div>
+          </dialog>
         ) : null}
 
         <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>

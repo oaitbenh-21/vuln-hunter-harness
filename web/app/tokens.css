@@ -1,0 +1,27 @@
+/* Hallmark · v2.0.0 · shape: app screen · theme: Console · graphite and mint */
+/* Critique: separate levels with keylines and keep accent ink dark. */
+:root {
+  --bg: #090c0f;
+  --bg-raised: #0e1216;
+  --surface: #12171c;
+  --surface-2: #1a2027;
+  --border: #262e36;
+  --border-strong: #394550;
+  --text: #f2f6f8;
+  --text-muted: #b0bbc6;
+  --text-dim: #8c9aa8;
+  --accent: #50efb6;
+  --accent-ink: #051b15;
+  --accent-hover: #82faca;
+  --accent-soft: #50efb616;
+  --ok: #59e7ae;
+  --ok-soft: #59e7ae14;
+  --hover: #99bcc90d;
+  --field-edge: #64737f;
+  --access-bg: #070b0e;
+  --grid: #61788520;
+  --line: #28cca0;
+  --card: #101519;
+  --edge: #2c363c;
+  --overlay: #02060bcc;
+}

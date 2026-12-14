@@ -1,6 +1,5 @@
 "use client";
 
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 // Severity is a *status* scale in this system: each level maps to the existing
 // status tokens declared in app/globals.css. Identity is carried by the label and
@@ -13,47 +12,25 @@ const SEVERITY_ORDER: Array<{ key: string; label: string; color: string }> = [
   { key: "informational", label: "Info", color: "var(--text-dim)" },
 ];
 
-const TOOLTIP_STYLE = {
-  background: "var(--surface-2)",
-  border: "1px solid var(--border-strong)",
-  borderRadius: "var(--radius-sm)",
-  fontSize: 12,
-  color: "var(--text)",
-} as const;
-
 export function SeverityChart({ data }: { data: Record<string, number> }) {
   const rows = SEVERITY_ORDER.map((s) => ({ ...s, count: data[s.key] ?? 0 }));
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
   return (
-    <ResponsiveContainer width="100%" height={200}>
-      <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }}>
-        <XAxis type="number" hide />
-        <YAxis
-          type="category"
-          dataKey="label"
-          width={78}
-          tickLine={false}
-          axisLine={false}
-          tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-        />
-        <Tooltip
-          cursor={{ fill: "var(--surface-2)" }}
-          contentStyle={TOOLTIP_STYLE}
-          formatter={(value) => [`${value} finding${value === 1 ? "" : "s"}`, "count"]}
-        />
-        <Bar dataKey="count" radius={4} barSize={14} isAnimationActive={false}>
-          <LabelList dataKey="count" position="right" fill="var(--text-muted)" fontSize={12} />
-          {rows.map((r) => (
-            <Cell key={r.key} fill={r.color} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <ul className="grid h-[164px] gap-2 pb-3">
+      {rows.map(({key,label,count,color}) => (
+        <li key={key} className="grid grid-cols-[5rem_1fr_3ch] items-center gap-3 text-[13px] text-muted">
+          <span className="border-l-2 pl-2" style={{borderColor:color}}>{label}</span>
+          <div aria-hidden className="meter"><i style={{background:color,width:`${100*count/(total||1)}%`}}/></div>
+          <span className="text-right font-mono text-text">{count}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 const TASK_STATES: Array<{ key: keyof TaskProgress; label: string; color: string }> = [
-  { key: "done", label: "Done", color: "var(--ok)" },
-  { key: "inProgress", label: "In progress", color: "var(--accent)" },
+  { key: "done", label: "Closed", color: "var(--ok)" },
+  { key: "inProgress", label: "In progress", color: "var(--info)" },
   { key: "pending", label: "Pending", color: "var(--text-dim)" },
   { key: "blocked", label: "Blocked", color: "var(--danger)" },
 ];
@@ -66,34 +43,24 @@ export interface TaskProgress {
 }
 
 export function TaskProgressChart({ data }: { data: TaskProgress }) {
-  const active = TASK_STATES.map((s) => ({ ...s, count: data[s.key] })).filter((s) => s.count > 0);
-  if (active.length === 0) return null;
-
-  const row = Object.fromEntries(active.map((s) => [s.key, s.count]));
+  const active = TASK_STATES.map((s) => ({ ...s, count: data[s.key] }));
   const total = active.reduce((sum, s) => sum + s.count, 0);
 
   return (
-    <div className="flex flex-col gap-3">
-      <ResponsiveContainer width="100%" height={36}>
-        <BarChart data={[row]} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-          <XAxis type="number" hide domain={[0, total]} />
-          <YAxis type="category" dataKey="name" hide />
-          <Tooltip
-            cursor={false}
-            contentStyle={TOOLTIP_STYLE}
-            formatter={(value) => [`${value} task${value === 1 ? "" : "s"}`, "count"]}
-          />
-          {active.map((s) => (
-            <Bar key={s.key} dataKey={s.key} stackId="tasks" fill={s.color} isAnimationActive={false} />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1">
+    <div className="flex h-[164px] items-center justify-evenly gap-4">
+      <div className="relative grid w-32 max-w-[45%] place-items-center">
+        <svg aria-hidden viewBox="0 0 120 120" className="w-full -rotate-90" fill="none" strokeWidth="10">
+          <circle cx="60" cy="60" r="51" stroke="var(--border)"/>
+          {total > 0 && active.map((s,i) => <circle key={s.key} cx="60" cy="60" r="51" stroke={s.color} pathLength={total} strokeDasharray={`${s.count} ${total}`} strokeDashoffset={-active.slice(0,i).reduce((sum,item)=>sum+item.count,0)}/>)}
+        </svg>
+        <strong className="absolute text-xl font-medium">{total ? `${Math.round(data.done*100/total)}%` : '—'}</strong>
+      </div>
+      <ul className="flex w-40 flex-col gap-3">
         {active.map((s) => (
           <li key={s.key} className="flex items-center gap-1.5 text-xs text-muted">
             <span className="inline-block h-2 w-2 rounded-[3px]" style={{ background: s.color }} aria-hidden />
             {s.label}
-            <span className="font-mono tabular-nums text-dim">{s.count}</span>
+            <span className="ml-auto font-mono tabular-nums text-text">{s.count}</span>
           </li>
         ))}
       </ul>

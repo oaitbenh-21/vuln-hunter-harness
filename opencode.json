@@ -1,5 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "skills": {
+    "paths": ["./recommended-skills/results-storage", "./recommended-skills/pentest-report"]
+  },
   "instructions": [
     "CLAUDE.md",
     "AGENTS.md",

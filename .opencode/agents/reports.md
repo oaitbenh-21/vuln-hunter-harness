@@ -34,6 +34,10 @@ inflate severity and never use speculative language.
 
 ## Workflow
 
+For explicit formal report requests, load the `pentest-report` and
+`results-storage` skills. If the skill tool is unavailable, read their
+project instructions under `recommended-skills/<name>/SKILL.md`.
+
 1. Confirm the finding passed review: `python3 scripts/vh findings --status validated`.
 2. Generate the report set:
    `python3 scripts/vh report --all --min-severity low`

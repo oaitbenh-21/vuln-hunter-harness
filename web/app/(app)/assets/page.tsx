@@ -76,7 +76,7 @@ export default function AssetsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Assets"
-        description="Discovered hosts and services across all programs. Everything here came from the engine's scope-guarded recon, never from the browser."
+        description="Hosts, services and scope recorded by the engine."
         actions={
           <button type="button" className="btn" onClick={() => exportCsv(data)} disabled={!data?.assets.length}>
             Export CSV
@@ -137,6 +137,7 @@ export default function AssetsPage() {
                   <th>Tech</th>
                   <th>Source</th>
                   <th>Scope</th>
+                  <th>First seen</th>
                   <th>Last seen</th>
                 </tr>
               </thead>
@@ -153,18 +154,19 @@ export default function AssetsPage() {
                         ) : (
                           <span className="font-mono text-xs">{asset.host}</span>
                         )}
-                        {asset.title ? <span className="ml-2 text-xs text-dim">{asset.title}</span> : null}
+                        <p className="mt-1 text-xs text-dim">{asset.target}{asset.title ? ` / ${asset.title}` : ''}</p>
                       </td>
                       <td className="font-mono text-xs text-muted">{ip || "—"}</td>
                       <td className="font-mono text-xs">{asset.status || "—"}</td>
                       <td className="font-mono text-xs text-muted">{asset.server || "—"}</td>
                       <td>
                         <div className="flex flex-wrap gap-1">
-                          {asset.tech.slice(0, 3).map((tech) => <span key={tech} className="tag">{tech}</span>)}
+                          {asset.tech.map((tech) => <span key={tech} className="tag">{tech}</span>)}
                         </div>
                       </td>
                       <td className="text-xs text-muted">{asset.source || "—"}</td>
                       <td><Badge tone={asset.in_scope ? "ok" : "neutral"}>{asset.in_scope ? "in scope" : "excluded"}</Badge></td>
+                      <td><Timestamp value={asset.first_seen} /></td>
                       <td><Timestamp value={asset.last_seen} /></td>
                     </tr>
                   );

@@ -135,7 +135,7 @@ export default function FindingDetailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={finding.title}
-        description={`${finding.category || "uncategorized"} · ${finding.asset || "no asset"}${finding.endpoint ? ` · ${finding.endpoint}` : ""}`}
+        description={`${finding.category || "uncategorized"} / ${finding.asset || "no asset"}${finding.endpoint ? ` / ${finding.endpoint}` : ""}`}
         actions={
           <>
             <SeverityBadge severity={finding.severity} />
@@ -225,7 +225,7 @@ export default function FindingDetailPage() {
                 />
               </Field>
               {uiError ? <ErrorState message={uiError} /> : null}
-              {saved ? <p className="text-sm text-ok">Review recorded.</p> : null}
+              {saved ? <p role="status" className="notice">Review recorded.</p> : null}
               <button type="submit" className="btn btn-primary" disabled={update.isPending}>
                 {update.isPending ? "Saving…" : "Save review"}
               </button>

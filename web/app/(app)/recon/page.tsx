@@ -89,7 +89,7 @@ export default function ReconPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data?.recon.map((snapshot) => (
-          <Panel key={snapshot.target} title={`Subdomains · ${snapshot.target}`}>
+          <Panel key={snapshot.target} title={`Subdomains / ${snapshot.target}`}>
             {snapshot.subdomains.length === 0 ? (
               <p className="text-sm text-dim">No subdomains recorded.</p>
             ) : (

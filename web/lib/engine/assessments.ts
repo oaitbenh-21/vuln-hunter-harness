@@ -12,7 +12,7 @@ interface AssessmentStore {
   assessments: Assessment[];
 }
 
-const running = new Map<string, { cancelled: boolean }>();
+const running = new Map<string, { cancelled: boolean; controller: AbortController }>();
 
 const MODE_AGENTS: Record<Assessment["mode"], string[]> = {
   passive: ["recon", "misconfiguration"],
@@ -190,7 +190,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
     throw new Error("Program is not authorized. Confirm written permission before running.");
   }
 
-  const state = { cancelled: false };
+  const state = { cancelled: false, controller: new AbortController() };
   running.set(id, state);
   const startedAt = new Date().toISOString();
   await patch(id, {
@@ -234,7 +234,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
 async function execute(
   id: string,
   assessment: Assessment,
-  state: { cancelled: boolean },
+  state: { cancelled: boolean; controller: AbortController },
   actor: string,
 ): Promise<void> {
   const program = await getProgram(assessment.program);
@@ -244,7 +244,7 @@ async function execute(
   let failures = 0;
 
   for (const step of steps) {
-    if (state.cancelled) break;
+    if (state.cancelled || state.controller.signal.aborted) break;
     if (!step.command) {
       lines.push(`[skip] ${step.agent}: ${step.note ?? "no engine command"}`);
       await patch(id, { summary: lines.join("\n") });
@@ -252,7 +252,14 @@ async function execute(
     }
     lines.push(`[run] ${step.agent}: ${step.label}`);
     await patch(id, { summary: lines.join("\n"), command: [step.command.kind, step.command.target].join(" ") });
-    const result = await runEngine(step.command);
+    const result = await runEngine(step.command, undefined, state.controller.signal);
+    if (result.aborted || state.cancelled) {
+      lines.push(`[cancelled] ${step.agent}: ${step.label}`);
+      if (result.stdout) {
+        await patch(id, { output: redact(result.stdout.slice(0, 200_000)) });
+      }
+      break;
+    }
     const ok = result.exitCode === 0;
     if (!ok) failures += 1;
     lines.push(
@@ -263,7 +270,7 @@ async function execute(
   }
 
   running.delete(id);
-  const cancelled = state.cancelled;
+  const cancelled = state.cancelled || state.controller.signal.aborted;
   const finishedAt = new Date().toISOString();
   const status: Assessment["status"] = cancelled ? "cancelled" : failures > 0 ? "failed" : "completed";
   lines.push(
@@ -276,7 +283,7 @@ async function execute(
   await patch(id, {
     status,
     finishedAt,
-    exitCode: failures > 0 ? 1 : 0,
+    exitCode: cancelled ? null : failures > 0 ? 1 : 0,
     summary: lines.join("\n"),
   });
   await recordActivity({
@@ -289,14 +296,36 @@ async function execute(
   });
 }
 
-export async function cancelAssessment(id: string): Promise<Assessment> {
+export async function cancelAssessment(id: string, actor = "operator"): Promise<Assessment> {
   const assessment = await getAssessment(id);
   if (!assessment) throw new Error("Assessment not found");
+
   const state = running.get(id);
+  const note = state
+    ? "[cancelled] Cancel requested by operator; stopping the current engine step."
+    : "[cancelled] Stale running record cleared by operator; no live process remained.";
+  if (!state && assessment.status !== "running") return assessment;
+
   if (state) {
     state.cancelled = true;
+    state.controller.abort();
   }
-  return patch(id, { status: state ? "cancelled" : assessment.status });
+
+  const updated = await patch(id, {
+    status: "cancelled",
+    finishedAt: new Date().toISOString(),
+    exitCode: null,
+    summary: assessment.summary ? `${assessment.summary}\n${note}` : note,
+  });
+  await recordActivity({
+    actor,
+    action: "assessment.cancel",
+    target: assessment.target,
+    assessmentId: id,
+    result: state ? "cancelled" : "cancelled_stale",
+    metadata: { program: assessment.program },
+  });
+  return updated;
 }
 
 export function isRunning(id: string): boolean {

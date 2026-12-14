@@ -2,6 +2,8 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from 'lucide-react';
+import { PasswordField } from '@/components/password-field';
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { useAuth } from "@/components/providers";
@@ -23,7 +25,7 @@ function LoginForm() {
       await apiMutate<{ ok: boolean }>("/api/auth/login", "POST", { password });
       await auth.refresh();
       const next = params.get("next");
-      router.push(next && next.startsWith("/") ? next : "/");
+      router.push(next && /^\/[a-zA-Z0-9_-][a-zA-Z0-9_/-]*$/.test(next) ? next : "/");
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not sign in");
@@ -33,16 +35,10 @@ function LoginForm() {
   }
 
   return (
-    <div className="fade-in">
-      <div className="mb-6 flex items-center gap-2">
-        <span className="grid h-8 w-8 place-items-center rounded-[var(--radius-sm)] bg-accent font-mono text-xs font-bold text-accent-ink">
-          VH
-        </span>
-        <span className="font-semibold">VulnHunter</span>
-      </div>
-      <h1 className="text-xl font-semibold">Sign in</h1>
+    <div>
+      <h1>Operator sign in</h1>
       <p className="mt-1 text-sm text-muted">
-        Authorized assessments only. Every action is written to the audit log.
+        Enter your password to access the control panel.
       </p>
 
       {auth.ready && auth.setupRequired ? (
@@ -57,8 +53,9 @@ function LoginForm() {
 
       <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
         <Field label="Operator password" htmlFor="password">
-          <input
+          <PasswordField
             id="password"
+            placeholder="Enter password"
             name="password"
             type="password"
             autoComplete="current-password"
@@ -66,12 +63,11 @@ function LoginForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            autoFocus
           />
         </Field>
         {error ? <ErrorState message={error} /> : null}
         <button type="submit" className="btn btn-primary" disabled={busy || !password}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? "Signing in…" : <>Sign in <ArrowRight size={17} aria-hidden/></>}
         </button>
       </form>
     </div>

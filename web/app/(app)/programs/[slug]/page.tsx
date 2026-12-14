@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
+import { Authorization } from '@/components/ui';
 import { useAssessments, useFindings, useProgram } from "@/hooks/use-api";
 import {
   AssessmentStatusBadge,
-  Badge,
   EmptyState,
   ErrorState,
   Field,
@@ -93,9 +93,7 @@ export default function ProgramDetailPage() {
         description={program.description || "No description on file."}
         actions={
           <>
-            <Badge tone={program.authorized ? "ok" : "warn"}>
-              {program.authorized ? "authorized" : "not authorized"}
-            </Badge>
+            <Authorization authorized={program.authorized}/>
             <Link href="/programs" className="btn btn-ghost">
               All programs
             </Link>

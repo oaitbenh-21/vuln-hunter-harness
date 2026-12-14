@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Download } from 'lucide-react';
+import { ViewerDialog } from '@/components/ui';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiMutate, ApiClientError } from "@/lib/client/api";
 import { usePrograms, useReports } from "@/hooks/use-api";
@@ -12,6 +14,7 @@ export default function ReportsPage() {
   const qc = useQueryClient();
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
+  const [generated, setGenerated] = useState(false);
   const [genError, setGenError] = useState("");
   const [open, setOpen] = useState<{ target: string; name: string } | null>(null);
 
@@ -28,11 +31,14 @@ export default function ReportsPage() {
     event.preventDefault();
     if (!target) return;
     setBusy(true);
+    setGenerated(false);
     setGenError("");
     try {
       await apiMutate("/api/reports/generate", "POST", { target, all: true, minSeverity: "low" });
       await qc.invalidateQueries({ queryKey: ["reports"] });
       await qc.invalidateQueries({ queryKey: ["overview"] });
+      await qc.invalidateQueries({ queryKey: ['report'] });
+      setGenerated(true);
     } catch (err) {
       setGenError(err instanceof ApiClientError ? err.message : "Generation failed");
     } finally {
@@ -47,9 +53,10 @@ export default function ReportsPage() {
         description="Markdown reports generated from validated findings. Generation runs the engine against an authorized program only."
       />
 
-      <Panel title="Generate">
+      {generated && <p className="notice" role="status">Generation finished. The report list has been refreshed.</p>}
+      <Panel title="Generate Markdown">
         <form onSubmit={generate} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[16rem] flex-1">
+          <div className="min-w-0 flex-auto basis-64">
             <Field label="Program" htmlFor="report-target" hint="Only authorized programs can generate reports.">
               <select id="report-target" className="field" value={target} onChange={(e) => setTarget(e.target.value)} required>
                 <option value="" disabled>Select a program</option>
@@ -116,14 +123,25 @@ export default function ReportsPage() {
       ) : null}
 
       {open ? (
+        <ViewerDialog label="Report preview" onClose={()=>setOpen(null)}>
         <Panel
           title={reportQuery.data?.report.title ?? open.name}
-          action={<button type="button" className="btn btn-ghost h-7 min-h-0 text-xs" onClick={() => setOpen(null)}>Close</button>}
+          action={<div className="flex gap-2">
+            {reportQuery.data && <button type="button" className="btn" onClick={()=>{
+              const link = document.createElement('a');
+              link.href = URL.createObjectURL(new Blob([reportQuery.data.content], {type:'text/markdown;charset=utf-8'}));
+              link.download = open.name.endsWith('.md') ? open.name : `${open.name}.md`;
+              link.click();
+              setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+            }}><Download size={15}/>Download Markdown</button>}
+            <button type="button" className="btn btn-ghost" onClick={() => setOpen(null)}>Close</button>
+          </div>}
         >
           {reportQuery.isLoading ? <Spinner label="Loading report" /> : null}
           {reportQuery.error ? <ErrorState message={reportQuery.error.message} /> : null}
           {reportQuery.data ? <pre className="code max-h-[32rem] whitespace-pre-wrap">{reportQuery.data.content}</pre> : null}
         </Panel>
+        </ViewerDialog>
       ) : null}
     </div>
   );

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { safeSlug, safeResolve, PathSecurityError } from "../lib/engine/root";
 import { redact, redactObject } from "../lib/engine/redact";
 import { parseFrontmatter } from "../lib/engine/frontmatter";
-import { buildArgs, EngineError, parseJsonOutput } from "../lib/engine/exec";
+import { buildArgs, EngineError, parseJsonOutput, runEngine } from "../lib/engine/exec";
 
 test("safeSlug accepts valid identifiers", () => {
   assert.equal(safeSlug("target"), "target");
@@ -69,7 +69,17 @@ test("parseJsonOutput extracts a JSON object from mixed output", () => {
     stdout: 'debug line\n{"allowed": true}\n',
     stderr: "",
     timedOut: false,
+    aborted: false,
     durationMs: 1,
   });
   assert.deepEqual(result, { allowed: true });
+});
+
+test("runEngine stops before launch when the signal is already aborted", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const result = await runEngine({ kind: "plan", target: "target" }, undefined, controller.signal);
+  assert.equal(result.aborted, true);
+  assert.equal(result.timedOut, false);
+  assert.equal(result.stdout, "");
 });

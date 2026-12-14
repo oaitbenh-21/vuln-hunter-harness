@@ -72,7 +72,7 @@ export default function ActivityPage() {
       {rows.length > 0 ? (
         <Panel bodyClassName="p-0">
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table stack-table">
               <thead>
                 <tr>
                   <th>Time</th>
@@ -86,12 +86,12 @@ export default function ActivityPage() {
               <tbody>
                 {rows.map((event) => (
                   <tr key={event.id}>
-                    <td><Timestamp value={event.ts} /></td>
-                    <td className="text-xs text-muted">{event.actor}</td>
-                    <td className="font-mono text-xs">{event.action}</td>
-                    <td className="max-w-[18rem] truncate font-mono text-xs text-muted">{event.target || "—"}</td>
-                    <td><Badge tone={RESULT_TONE[event.result] ?? "neutral"}>{event.result}</Badge></td>
-                    <td className="max-w-[26rem]">
+                    <td data-label="Time"><Timestamp value={event.ts} /></td>
+                    <td data-label="Actor" className="text-xs text-muted">{event.actor}</td>
+                    <td data-label="Action" className="font-mono text-xs">{event.action}</td>
+                    <td data-label="Target" className="font-mono text-xs text-muted">{event.target || "—"}</td>
+                    <td data-label="Result"><Badge tone={RESULT_TONE[event.result] ?? "neutral"}>{event.result}</Badge></td>
+                    <td data-label="Detail">
                       {event.metadata ? (
                         <span className="break-all font-mono text-xs text-dim">
                           {Object.entries(event.metadata)

@@ -16,7 +16,7 @@ export default function ToolsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Tools"
-        description="Installed command-line tools detected on PATH. The engine degrades gracefully when an optional tool is missing."
+        description="Command-line tools detected on the engine PATH."
         actions={
           <button type="button" className="btn" onClick={() => void refetch()} disabled={isFetching}>
             {isFetching ? "Refreshing…" : "Refresh"}
@@ -25,7 +25,7 @@ export default function ToolsPage() {
       />
 
       {data ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {categories.map((category) => (
             <button
               key={category}
@@ -37,7 +37,7 @@ export default function ToolsPage() {
               {category}
             </button>
           ))}
-          <span className="ml-auto text-xs text-muted">{missing} missing of {data.length}</span>
+          <span className="ml-auto text-sm text-muted">{data.length - missing} installed / <span className={missing ? 'text-warn' : 'text-ok'}>{missing} missing</span></span>
         </div>
       ) : null}
 
@@ -51,7 +51,7 @@ export default function ToolsPage() {
       {rows.length > 0 ? (
         <Panel bodyClassName="p-0">
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table stack-table">
               <thead>
                 <tr>
                   <th>Tool</th>
@@ -65,12 +65,12 @@ export default function ToolsPage() {
               <tbody>
                 {rows.map((tool) => (
                   <tr key={tool.name}>
-                    <td className="font-mono text-xs">{tool.name}</td>
-                    <td className="text-xs text-muted">{tool.category}</td>
-                    <td><Badge tone={tool.installed ? "ok" : "warn"}>{tool.installed ? "installed" : "missing"}</Badge></td>
-                    <td className="max-w-[16rem] truncate font-mono text-xs text-muted">{tool.version || "—"}</td>
-                    <td className="max-w-[20rem] truncate font-mono text-xs text-dim">{tool.path || "—"}</td>
-                    <td className="max-w-[20rem] text-xs text-muted">{tool.description}</td>
+                    <td data-label="Tool" className="font-mono text-xs">{tool.name}</td>
+                    <td data-label="Category" className="text-xs text-muted">{tool.category}</td>
+                    <td data-label="Status"><Badge tone={tool.installed ? "ok" : "warn"}>{tool.installed ? "installed" : "missing"}</Badge></td>
+                    <td data-label="Version" className="font-mono text-xs text-muted">{tool.version || "—"}</td>
+                    <td data-label="Path" className="font-mono text-xs text-dim">{tool.path || "—"}</td>
+                    <td data-label="Role" className="text-xs text-muted">{tool.description}</td>
                   </tr>
                 ))}
               </tbody>

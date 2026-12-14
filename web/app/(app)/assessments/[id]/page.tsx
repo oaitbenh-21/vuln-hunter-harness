@@ -59,7 +59,7 @@ export default function AssessmentDetailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={assessment.name}
-        description={`${assessment.program} · ${assessment.mode} · ${assessment.agents.length} agents`}
+        description={`${assessment.program} / ${assessment.mode} / ${assessment.agents.length} agents`}
         actions={
           <>
             <AssessmentStatusBadge status={assessment.status} />

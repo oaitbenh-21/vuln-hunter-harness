@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { apiGet, setCsrfToken } from "@/lib/client/api";
 
@@ -36,21 +36,26 @@ export function Providers({ children }: { children: React.ReactNode }) {
     csrf: null,
   });
 
+  const lastRequest = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++lastRequest.current;
     try {
       const data = await apiGet<{ setupRequired: boolean; authenticated: boolean; csrf: string | null }>(
         "/api/auth/status",
       );
+      if (lastRequest.current !== id) return;
       setCsrfToken(data.csrf);
       setState({ ready: true, setupRequired: data.setupRequired, authenticated: data.authenticated, csrf: data.csrf });
     } catch {
+      if (lastRequest.current !== id) return;
       setCsrfToken(null);
       setState({ ready: true, setupRequired: false, authenticated: false, csrf: null });
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const timer = setTimeout(refresh, 0);
+    return () => clearTimeout(timer);
   }, [refresh]);
 
   const value = useMemo<AuthState>(() => ({ ...state, refresh }), [state, refresh]);

@@ -20,7 +20,7 @@ export default function IntegrationsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Integrations"
-        description="MCP servers and external systems the agent runtime can use. Status is derived from the real opencode.json configuration and PATH, never assumed."
+        description="MCP server availability from opencode.json and the runtime PATH."
         actions={
           <button type="button" className="btn" onClick={() => void refetch()} disabled={isFetching}>
             {isFetching ? "Refreshing…" : "Refresh"}
@@ -31,7 +31,7 @@ export default function IntegrationsPage() {
       {isLoading ? <Spinner label="Checking integrations" /> : null}
       {error ? <ErrorState message={error.message} onRetry={() => void refetch()} /> : null}
 
-      {!isLoading && integrations.length === 0 ? (
+      {!error && !isLoading && integrations.length === 0 ? (
         <EmptyState
           title="No integrations detected"
           description="Configure MCP servers under mcp.servers in opencode.json to make Burp Suite and browser automation available."
@@ -41,7 +41,7 @@ export default function IntegrationsPage() {
       {integrations.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-2">
           {integrations.map((integration) => (
-            <Panel key={integration.name} className="flex flex-col gap-3">
+            <Panel key={integration.name} bodyClassName="flex h-full flex-col gap-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-text">{integration.name}</p>
@@ -50,7 +50,7 @@ export default function IntegrationsPage() {
                 <Badge tone={STATUS_TONE[integration.status]}>{integration.status.replace(/_/g, " ")}</Badge>
               </div>
               <p className="text-sm text-muted">{integration.detail}</p>
-              <div className="flex flex-wrap gap-2 border-t border-border pt-3 text-xs">
+              <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-3 text-xs">
                 <Badge tone={integration.configured ? "ok" : "neutral"}>
                   {integration.configured ? "configured" : "not configured"}
                 </Badge>

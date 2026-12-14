@@ -19,7 +19,6 @@ export function useLive() {
     try {
       source = new EventSource("/api/events");
     } catch {
-      setConnected(false);
       return;
     }
 

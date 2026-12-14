@@ -32,7 +32,7 @@ async function parse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const error = (payload as { error?: { code?: string; message?: string } } | null)?.error;
     if (response.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
-      window.location.assign("/login");
+      window.location.replace("/login");
     }
     throw new ApiClientError(
       error?.code ?? "request_failed",

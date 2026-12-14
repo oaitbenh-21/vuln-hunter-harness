@@ -11,6 +11,7 @@ export interface ExecResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  aborted: boolean;
   durationMs: number;
 }
 
@@ -139,9 +140,25 @@ export function buildArgs(cmd: EngineCommand): string[] {
   }
 }
 
-export async function runEngine(cmd: EngineCommand, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<ExecResult> {
+export async function runEngine(
+  cmd: EngineCommand,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal?: AbortSignal,
+): Promise<ExecResult> {
   const args = buildArgs(cmd);
+  const command = [PYTHON, ...args].join(" ");
   const started = Date.now();
+  if (signal?.aborted) {
+    return {
+      command,
+      exitCode: 1,
+      stdout: "",
+      stderr: "Cancelled by operator",
+      timedOut: false,
+      aborted: true,
+      durationMs: 0,
+    };
+  }
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
     HOME: process.env.HOME ?? ROOT,
@@ -157,17 +174,20 @@ export async function runEngine(cmd: EngineCommand, timeoutMs = DEFAULT_TIMEOUT_
       maxBuffer: 20 * 1024 * 1024,
       env,
       windowsHide: true,
+      signal,
     });
     return {
-      command: [PYTHON, ...args].join(" "),
+      command,
       exitCode: 0,
       stdout,
       stderr,
       timedOut: false,
+      aborted: false,
       durationMs: Date.now() - started,
     };
   } catch (error) {
     const err = error as {
+      name?: string;
       code?: number | string;
       killed?: boolean;
       signal?: string;
@@ -175,14 +195,16 @@ export async function runEngine(cmd: EngineCommand, timeoutMs = DEFAULT_TIMEOUT_
       stderr?: string;
       message?: string;
     };
-    const timedOut = Boolean(err.killed) || err.signal === "SIGTERM";
+    const aborted = Boolean(signal?.aborted) || err.name === "AbortError";
+    const timedOut = !aborted && (Boolean(err.killed) || err.signal === "SIGTERM");
     const exitCode = typeof err.code === "number" ? err.code : 1;
     const result: ExecResult = {
-      command: [PYTHON, ...args].join(" "),
+      command,
       exitCode,
       stdout: err.stdout ?? "",
-      stderr: err.stderr ?? err.message ?? "",
+      stderr: aborted ? "Cancelled by operator" : err.stderr ?? err.message ?? "",
       timedOut,
+      aborted,
       durationMs: Date.now() - started,
     };
     if (exitCode === 2) {

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Authorization } from '@/components/ui';
 import { useQueryClient } from "@tanstack/react-query";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { usePrograms } from "@/hooks/use-api";
 import {
-  Badge,
   EmptyState,
   ErrorState,
   Field,
@@ -78,8 +78,8 @@ export default function ProgramsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Programs"
-        description="Each program is a directory under programs/ with a written scope. The engine refuses to send traffic unless the program is marked authorized."
+        title="Programs & scope"
+        description="Review written permission, exclusions and limits. Only authorized programs can send traffic."
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setOpen((v) => !v)}>
             {open ? "Close form" : "New program"}
@@ -228,19 +228,17 @@ export default function ProgramsPage() {
       {programs && programs.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
           {programs.map((program) => (
-            <Panel key={program.slug} className="flex flex-col">
-              <div className="flex items-start justify-between gap-3">
+            <Panel key={program.slug} className={`flex flex-col border-l-2 ${program.authorized ? 'border-l-ok':'border-l-warn'}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <Link href={`/programs/${program.slug}`} className="text-base font-semibold hover:underline">
                     {program.name}
                   </Link>
                   <p className="font-mono text-xs text-dim">
-                    {program.slug} · {program.platform}
+                    {program.slug} / {program.platform}
                   </p>
                 </div>
-                <Badge tone={program.authorized ? "ok" : "warn"}>
-                  {program.authorized ? "authorized" : "not authorized"}
-                </Badge>
+                <Authorization authorized={program.authorized}/>
               </div>
               <p className="mt-3 line-clamp-2 text-sm text-muted">
                 {program.description || "No description."}

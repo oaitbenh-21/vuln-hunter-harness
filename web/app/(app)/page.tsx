@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useOverview } from "@/hooks/use-api";
+import { useOverview, usePrograms } from "@/hooks/use-api";
+import { Boxes, Crosshair, ShieldAlert, ClipboardCheck, Plus, RefreshCw } from 'lucide-react';
 import {
   AssessmentStatusBadge,
   EmptyState,
@@ -10,26 +11,30 @@ import {
   Panel,
   SeverityBadge,
   Spinner,
-  Stat,
+  Badge, FindingStatusBadge,
   Timestamp,
 } from "@/components/ui";
 import { SeverityChart, TaskProgressChart } from "@/components/charts/overview-charts";
 
 export default function OverviewPage() {
-  const { data, error, isLoading, refetch } = useOverview();
+  const { data, error, isLoading, isFetching, refetch } = useOverview();
+  const programs = usePrograms();
 
   const severity = data?.severity;
-  const hasFindings = severity ? Object.values(severity).some((v) => v > 0) : false;
+  const total = severity ? Object.values(severity).reduce((a,b) => a+b,0) : 0;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Overview"
-        description="Live state of programs, automated assessments and confirmed findings. Numbers reflect local engine output only."
+        description="Assessment progress and findings from the local engine."
         actions={
+          <>
+          <button className="btn" aria-label="Refresh overview" disabled={isFetching} onClick={() => { void refetch(); void programs.refetch(); }}><RefreshCw size={16} className={isFetching ? 'spin' : ''}/></button>
           <Link href="/assessments" className="btn btn-primary">
-            New assessment
+            <Plus size={17}/> New assessment
           </Link>
+          </>
         }
       />
 
@@ -38,47 +43,27 @@ export default function OverviewPage() {
 
       {data ? (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <Stat label="Programs" value={data.metrics.programs} />
-            <Stat label="Assessments running" value={data.metrics.activeAssessments} />
-            <Stat label="Assets seen" value={data.metrics.assets} />
-            <Stat label="Endpoints mapped" value={data.metrics.endpoints} />
-            <Stat label="Candidates to review" value={data.metrics.candidateFindings} />
-            <Stat label="Validated findings" value={data.metrics.confirmedFindings} />
-            <Stat label="Reports on disk" value={data.metrics.reports} />
-            <Stat
-              label="Plan progress"
-              value={`${data.taskProgress.done}/${data.taskProgress.total}`}
-              hint={`${data.taskProgress.inProgress} in progress, ${data.taskProgress.blocked} blocked`}
-            />
+          <div className="panel metrics">
+            <Link href="/programs"><span><Boxes size={16}/>Programs</span><strong>{data.metrics.programs}</strong><small>{programs.error ? 'Scope unavailable' : programs.data ? `${programs.data.filter(p=>p.authorized).length} authorized` : 'Checking scope…'}</small></Link>
+            <Link href="/assessments"><span><ClipboardCheck size={16}/>Running</span><strong>{data.metrics.activeAssessments}</strong><small>Active assessments</small></Link>
+            <Link href="/assets"><span><Crosshair size={16}/>Assets</span><strong>{data.metrics.assets}</strong><small>{data.metrics.endpoints} endpoints</small></Link>
+            <Link href="/findings"><span><ShieldAlert size={16}/>Findings</span><strong>{total}</strong><small>{data.metrics.candidateFindings} to review</small></Link>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Severity distribution" bodyClassName="p-4">
-              {!hasFindings ? (
-                <EmptyState
-                  title="No findings recorded"
-                  description="Automated checks write candidates here after an assessment runs. Validation stays human-reviewed."
-                />
-              ) : (
-                <SeverityChart data={data.severity} />
-              )}
+            <Panel title="Findings by severity" action={<Link href="/reports" className="link text-xs">Reports ({data.metrics.reports})</Link>}>
+              <SeverityChart data={data.severity} />
+              <p className="text-xs text-muted">{total ? `${data.metrics.confirmedFindings} validated` : 'No findings recorded'}</p>
             </Panel>
 
-            <Panel title="Plan task progress" bodyClassName="p-4">
-              <TaskProgressChart
-                data={{
-                  done: data.taskProgress.done,
-                  inProgress: data.taskProgress.inProgress,
-                  pending: data.taskProgress.pending,
-                  blocked: data.taskProgress.blocked,
-                }}
-              />
+            <Panel title="Plan progress" action={<Link href="/agents" className="link text-xs">View agents</Link>}>
+              <TaskProgressChart data={data.taskProgress} />
+              <p className="text-xs text-muted">{data.taskProgress.total ? `${data.taskProgress.done} of ${data.taskProgress.total} tasks closed, including skipped tasks` : 'No planned tasks yet'}</p>
             </Panel>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Recent activity" action={<Link className="link text-xs" href="/activity">All</Link>}>
+            <Panel title="Recent activity" action={<Link className="link text-xs" href="/activity">View log</Link>}>
               {data.recentActivity.length === 0 ? (
                 <EmptyState title="Nothing logged yet" description="Operator actions and engine requests appear here." />
               ) : (
@@ -98,7 +83,7 @@ export default function OverviewPage() {
               )}
             </Panel>
 
-            <Panel title="Assessments" action={<Link className="link text-xs" href="/assessments">All</Link>}>
+            <Panel title="Assessments" action={<Link className="link text-xs" href="/assessments">View all</Link>}>
               {data.recentAssessments.length === 0 ? (
                 <EmptyState
                   title="No assessments yet"
@@ -116,7 +101,7 @@ export default function OverviewPage() {
                         <div className="min-w-0">
                           <p className="truncate text-sm">{assessment.name}</p>
                           <p className="font-mono text-xs text-dim">
-                            {assessment.target} · {assessment.mode}
+                            {assessment.target} / {assessment.mode}
                           </p>
                         </div>
                         <AssessmentStatusBadge status={assessment.status} />
@@ -128,14 +113,19 @@ export default function OverviewPage() {
             </Panel>
           </div>
 
+          <Panel title="Program authorization" action={<Link className="link text-xs" href="/programs">Manage scope</Link>}>
+            {programs.isLoading && <Spinner/>}
+            {programs.error ? <ErrorState message={programs.error.message} onRetry={()=>void programs.refetch()}/> : programs.data?.length === 0 ? <p className="text-sm text-muted">No programs configured.</p> : programs.data?.map(p=><Link key={p.slug} href={`/programs/${encodeURIComponent(p.slug)}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-2 text-sm last:border-0 hover:bg-surface-2">{p.name}<Badge tone={p.authorized?'ok':'warn'}>{p.authorized?'Authorized':'Not authorized'}</Badge></Link>)}
+          </Panel>
           <Panel title="Agents" action={<Link className="link text-xs" href="/agents">Details</Link>}>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {!data.agentStatus.length && <p className="text-sm text-muted">No agents available.</p>}
+            <ul className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
               {data.agentStatus.map((agent) => (
-                <li key={agent.name} className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-border px-3 py-2">
+                <li key={agent.name} className="flex items-center justify-between gap-3 border-b border-border py-3">
                   <div className="min-w-0">
                     <p className="font-mono text-sm">{agent.name}</p>
                     <p className="truncate text-xs text-dim">
-                      {agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : "no plan tasks"} · {agent.findings} findings
+                      {agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : "No plan tasks"}, {agent.findings} findings
                     </p>
                   </div>
                   <span className="text-xs text-muted">{agent.status}</span>
@@ -168,7 +158,7 @@ export default function OverviewPage() {
                           </Link>
                         </td>
                         <td><span className="font-mono text-xs text-muted">{finding.target}</span></td>
-                        <td><span className="text-xs text-muted">{finding.status.replace(/_/g, " ")}</span></td>
+                        <td><FindingStatusBadge status={finding.status}/></td>
                       </tr>
                     ))}
                   </tbody>

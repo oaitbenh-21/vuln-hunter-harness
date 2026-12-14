@@ -1,16 +1,19 @@
 "use client";
 
-import { useAgents } from "@/hooks/use-api";
+import Link from 'next/link';
+import { useAgents, useAssessments } from "@/hooks/use-api";
 import { Badge, EmptyState, ErrorState, PageHeader, Panel, Spinner } from "@/components/ui";
 
 export default function AgentsPage() {
   const { data, error, isLoading, refetch } = useAgents();
+  const runs = useAssessments();
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Agents"
-        description="Canonical agent specs in agents/, mirrored to .opencode/agents/. Engine bindings show which steps run automatically in an assessment."
+        description="Review task progress, assessment assignments and granted tools by specialist."
+        actions={<Link className="btn" href="/activity">Activity log</Link>}
       />
 
       {isLoading ? <Spinner label="Reading agent catalog" /> : null}
@@ -18,37 +21,36 @@ export default function AgentsPage() {
 
       {data ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.agents.map((agent) => (
-              <Panel key={agent.name} className="flex flex-col gap-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="font-mono text-sm">{agent.name}</h2>
-                    <p className="text-xs text-dim">mode {agent.mode}</p>
+          <Panel title={`Specialists (${data.agents.length})`} bodyClassName="p-0">
+            {!data.agents.length && <EmptyState title="No agents found" description="Check the local agent catalog."/>}
+            {data.agents.map(agent => {
+              const assigned = runs.data?.filter(run=>run.agents.includes(agent.name));
+              return <details className="agent-row" key={agent.name}>
+                <summary>
+                  <span className="font-mono">{agent.name}</span>
+                  <span><Badge tone={agent.status === 'working' ? 'accent' : 'neutral'}>{agent.status}</Badge></span>
+                  <span className="text-xs text-muted">
+                    {agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : 'No plan tasks'}
+                    <span className="meter mt-1 block"><i style={{width:`${100*agent.tasksDone/(agent.tasksTotal||1)}%`}}/></span>
+                  </span>
+                  <span className="text-right text-xs text-muted">{agent.findings} findings</span>
+                </summary>
+                <div className="grid gap-3 px-5 pb-5 text-sm text-muted">
+                  <p>{agent.description}</p>
+                  <div className="flex flex-wrap gap-2">Mode: {agent.mode}
+                    {agent.engine?.length ? agent.engine.map(cmd=><span key={cmd} className="tag">vh {cmd}</span>) : <span className="tag">manual</span>}
                   </div>
-                  <Badge tone={agent.status === "working" ? "accent" : "neutral"}>{agent.status}</Badge>
-                </div>
-                <p className="line-clamp-3 text-sm text-muted">{agent.description}</p>
-                <div className="flex flex-wrap gap-1">
-                  {(agent.engine ?? []).length > 0 ? (
-                    agent.engine!.map((cmd) => <span key={cmd} className="tag">vh {cmd}</span>)
-                  ) : (
-                    <span className="tag">manual</span>
-                  )}
-                </div>
-                <div className="mt-auto flex items-center justify-between border-t border-border pt-2 text-xs text-muted">
-                  <span>{agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : "no plan tasks"}</span>
-                  <span>{agent.findings} findings</span>
-                </div>
-                <details>
-                  <summary className="cursor-pointer text-xs text-muted">Tools granted ({agent.tools.length})</summary>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {agent.tools.map((tool) => <span key={tool} className="tag">{tool}</span>)}
+                  <div className="flex flex-wrap gap-2">Tools granted ({agent.tools.length})
+                    {agent.tools.map(tool=><span key={tool} className="tag">{tool}</span>)}
                   </div>
-                </details>
-              </Panel>
-            ))}
-          </div>
+                  {runs.isLoading && <Spinner label="Reading assignments"/>}
+                  {runs.error && <ErrorState message={runs.error.message} onRetry={()=>void runs.refetch()}/>}
+                  {assigned?.length===0 && <p>No recorded assignments.</p>}
+                  {assigned?.map(run=><Link key={run.id} className="link" href={`/assessments/${run.id}`}>{run.name} / {run.status}</Link>)}
+                </div>
+              </details>;
+            })}
+          </Panel>
 
           <Panel title={`OpenCode commands (${data.commands.length})`} bodyClassName="p-0">
             {data.commands.length === 0 ? (

@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: Params) {
     if (!assessment) throw new ApiError("not_found", "Assessment not found", 404);
 
     if (action === "cancel") {
-      return { assessment: await cancelAssessment(id) };
+      return { assessment: await cancelAssessment(id, session.payload.sub === "admin" ? "operator" : "user") };
     }
     if (assessment.status === "running") {
       throw new ApiError("conflict", "Assessment is already running", 409);

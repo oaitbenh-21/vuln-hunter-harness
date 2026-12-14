@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { useEngineStatus, useSettings } from "@/hooks/use-api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,18 +20,15 @@ export default function SettingsPage() {
   const { data, error, isLoading, refetch } = useSettings();
   const status = useEngineStatus();
   const qc = useQueryClient();
-  const [http, setHttp] = useState<HttpConfig>({});
-  const [safety, setSafety] = useState<SafetyConfig>({});
+  const [httpDraft, setHttp] = useState<HttpConfig>();
+  const [safetyDraft, setSafety] = useState<SafetyConfig>();
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    if (!data) return;
-    const config = data.config as { http?: HttpConfig; safety?: SafetyConfig };
-    setHttp(config.http ?? {});
-    setSafety(config.safety ?? {});
-  }, [data]);
+  const config = data?.config as { http?: HttpConfig; safety?: SafetyConfig } | undefined;
+  const http = httpDraft ?? config?.http ?? {};
+  const safety = safetyDraft ?? config?.safety ?? {};
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -63,7 +60,7 @@ export default function SettingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Settings"
-        description="Engine runtime configuration. These values apply to new engine invocations; running assessments keep the values they started with."
+        description="Changes apply to new assessments. Running assessments keep their original limits."
       />
 
       {isLoading ? <Spinner label="Reading configuration" /> : null}
@@ -73,7 +70,7 @@ export default function SettingsPage() {
         <>
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <Panel title="HTTP and safety">
-              <form onSubmit={save} className="flex flex-col gap-4">
+              <form onSubmit={save} onChange={()=>setSaved(false)} className="flex flex-col gap-4">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Timeout (s)" htmlFor="timeout">
                     <input
@@ -132,7 +129,7 @@ export default function SettingsPage() {
                   </Field>
                 </div>
                 {saveError ? <ErrorState message={saveError} /> : null}
-                {saved ? <p className="text-sm text-ok">Saved to config/vulnhunter.json.</p> : null}
+                {saved ? <p className="notice" role="status">Saved to config/vulnhunter.json.</p> : null}
                 <button type="submit" className="btn btn-primary w-fit" disabled={busy}>
                   {busy ? "Saving…" : "Save settings"}
                 </button>
@@ -141,6 +138,7 @@ export default function SettingsPage() {
 
             <Panel title="Engine runtime">
               {status.isLoading ? <Spinner label="Probing engine" /> : null}
+              {status.error && <ErrorState message={status.error.message} onRetry={()=>void status.refetch()}/>}
               {status.data ? (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                   <dt className="text-muted">Engine</dt>
@@ -172,8 +170,10 @@ export default function SettingsPage() {
             </dl>
           </Panel>
 
-          <Panel title="Raw configuration">
+          <Panel>
+            <details><summary>Configuration preview</summary>
             <pre className="code max-h-[28rem]">{JSON.stringify(data.config, null, 2)}</pre>
+            </details>
           </Panel>
         </>
       ) : null}

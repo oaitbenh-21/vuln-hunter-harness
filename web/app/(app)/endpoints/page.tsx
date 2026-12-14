@@ -25,7 +25,7 @@ export default function EndpointsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Endpoints"
-        description="Every URL the engine has mapped: content discovery hits, OpenAPI operations, GraphQL endpoints and endpoints named by findings."
+        description="URLs recorded by discovery, OpenAPI, GraphQL and finding records."
         actions={
           <select className="field w-56" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Filter by program">
             <option value="">All programs</option>
@@ -58,7 +58,7 @@ export default function EndpointsPage() {
       ) : null}
 
       {rows.length > 0 ? (
-        <Panel bodyClassName="p-0">
+        <Panel title={`Endpoints (${rows.length})`} bodyClassName="p-0">
           <div className="overflow-x-auto">
             <table className="table">
               <thead>
@@ -75,7 +75,7 @@ export default function EndpointsPage() {
                 {rows.map((endpoint) => (
                   <tr key={endpoint.id}>
                     <td className="font-mono text-xs">{endpoint.method}</td>
-                    <td className="max-w-[34rem]"><span className="break-all font-mono text-xs">{endpoint.url}</span></td>
+                    <td className="max-w-[34rem]"><span className="break-all font-mono text-xs">{endpoint.url}</span><p className="mt-1 text-xs text-dim">{[endpoint.asset,endpoint.contentType].filter(Boolean).join(' / ')}</p></td>
                     <td className="font-mono text-xs">{endpoint.status || "—"}</td>
                     <td className="text-xs text-muted">{endpoint.source}</td>
                     <td className="font-mono text-xs text-muted">{endpoint.target}</td>

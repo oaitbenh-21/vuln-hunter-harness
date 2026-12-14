@@ -30,7 +30,7 @@ export async function getSettings(): Promise<{
       VULNHUNTER_ROOT: process.env.VULNHUNTER_ROOT ?? "(cwd)",
       VULNHUNTER_PYTHON: process.env.VULNHUNTER_PYTHON ?? "python3",
       NODE_ENV: process.env.NODE_ENV ?? "development",
-      HTTPS_PROXY: process.env.HTTPS_PROXY ?? "",
+      HTTPS_PROXY: process.env.HTTPS_PROXY ? "configured" : "",
     },
   };
 }

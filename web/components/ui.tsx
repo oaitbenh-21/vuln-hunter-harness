@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Check, Copy, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, Copy, Inbox, Loader2, ShieldCheck, ShieldX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({
@@ -14,10 +14,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-      <div className="min-w-0">
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0 flex-auto basis-80">
         <h1 className="text-2xl font-semibold">{title}</h1>
-        {description ? <p className="mt-1 max-w-[70ch] text-sm text-muted">{description}</p> : null}
+        {description ? <p className="mt-2 max-w-[70ch] text-sm text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -45,7 +45,7 @@ export function Panel({
           {action}
         </div>
       ) : null}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -82,6 +82,21 @@ export type Tone = keyof typeof TONES;
 
 export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: Tone }) {
   return <span className={cn("badge", TONES[tone])}>{children}</span>;
+}
+
+export function Authorization({ authorized }: { authorized:boolean }) {
+  const Icon = authorized ? ShieldCheck : ShieldX;
+  return <Badge tone={authorized ? 'ok' : 'warn'}><Icon size={15} aria-hidden/>{authorized ? 'Authorized' : 'Not authorized'}</Badge>;
+}
+
+export function ViewerDialog({label, children, onClose}: {label:string; children:React.ReactNode; onClose:()=>void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return <dialog className="viewer" ref={ref} aria-label={label} onCancel={onClose} onClick={e=>{if(e.target===e.currentTarget) onClose();}}>{children}</dialog>;
 }
 
 const SEVERITY_TONE: Record<string, Tone> = {
@@ -136,9 +151,10 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-[var(--radius-sm)] border border-dashed border-border-strong px-5 py-8">
+    <div className="empty">
+      <Inbox size={25} strokeWidth={1.5} aria-hidden className="mb-1 text-dim"/>
       <p className="text-sm font-medium text-text">{title}</p>
-      <p className="max-w-[60ch] text-sm text-muted">{description}</p>
+      <p className="max-w-[48ch] text-[13px] text-muted">{description}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
@@ -146,7 +162,7 @@ export function EmptyState({
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-danger/40 bg-[var(--danger-soft)] px-4 py-3 text-sm text-danger">
+    <div role="alert" className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-danger/40 bg-[var(--danger-soft)] px-4 py-3 text-sm text-danger">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0">
         <p className="break-words">{message}</p>
@@ -162,8 +178,8 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 px-1 py-6 text-sm text-muted">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+    <div role="status" className="flex items-center justify-center gap-2 px-1 py-10 text-sm text-muted">
+      <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
       {label}
     </div>
   );

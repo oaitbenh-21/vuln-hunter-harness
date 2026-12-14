@@ -7,7 +7,6 @@ export function middleware(request: NextRequest) {
   const hasSession = Boolean(request.cookies.get("vh_session")?.value);
 
   if (PUBLIC.has(pathname)) {
-    if (hasSession) return NextResponse.redirect(new URL("/", request.url));
     return NextResponse.next();
   }
 

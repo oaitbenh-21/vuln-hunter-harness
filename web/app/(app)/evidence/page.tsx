@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from 'next/link';
+import { ViewerDialog } from '@/components/ui';
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/client/api";
 import { useEvidence, usePrograms } from "@/hooks/use-api";
@@ -36,7 +38,7 @@ export default function EvidencePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Evidence"
-        description="Captured requests, responses and artifacts, redacted for secrets before display. Artifacts live under results/<target>/evidence/."
+        description="Review redacted requests, responses and files alongside their source findings."
         actions={
           <select className="field w-56" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Filter by program">
             <option value="">All programs</option>
@@ -77,7 +79,7 @@ export default function EvidencePage() {
                   <tr key={`${item.target}-${item.id}`}>
                     <td><Badge tone="neutral">{item.kind}</Badge></td>
                     <td className="max-w-[22rem] truncate">{item.title}</td>
-                    <td className="max-w-[14rem] truncate text-xs text-muted">{item.findingTitle}</td>
+                    <td className="text-xs text-muted">{item.findingId ? <Link className="link" href={`/findings/${encodeURIComponent(item.target)}/${encodeURIComponent(item.findingId)}`}>{item.findingTitle}</Link>:item.findingTitle}</td>
                     <td className="font-mono text-xs text-muted">{item.target}</td>
                     <td className="font-mono text-xs">{item.size ? `${item.size} B` : "—"}</td>
                     <td><Timestamp value={item.capturedAt} /></td>
@@ -94,7 +96,7 @@ export default function EvidencePage() {
         </Panel>
       ) : null}
 
-      {selected ? <Viewer target={selected.target} id={selected.id} onClose={() => setSelected(null)} /> : null}
+      {selected ? <ViewerDialog label="Evidence preview" onClose={()=>setSelected(null)}><Viewer target={selected.target} id={selected.id} onClose={() => setSelected(null)} /></ViewerDialog> : null}
     </div>
   );
 }

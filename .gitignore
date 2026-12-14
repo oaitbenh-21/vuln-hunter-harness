@@ -4,6 +4,13 @@
 *.pem
 *.key
 auth/
+!web/lib/auth/
+web/lib/auth/*
+!web/lib/auth/*.ts
+!web/app/api/auth/
+web/app/api/auth/**
+!web/app/api/auth/*/
+!web/app/api/auth/*/route.ts
 secrets/
 
 # Generated assessment output (keep the tree, ignore content)
@@ -43,4 +50,6 @@ node_modules/
 
 # Local overrides
 config/local.json
+config/web-auth.json
+config/web-session.key
 programs/*/credentials.json

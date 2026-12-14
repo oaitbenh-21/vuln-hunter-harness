@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { useAuth } from "@/components/providers";
 import { ErrorState, Field } from "@/components/ui";
+import { PasswordField } from '@/components/password-field';
 
 export default function SetupPage() {
   const router = useRouter();
@@ -43,13 +44,7 @@ export default function SetupPage() {
   }
 
   return (
-    <div className="fade-in">
-      <div className="mb-6 flex items-center gap-2">
-        <span className="grid h-8 w-8 place-items-center rounded-[var(--radius-sm)] bg-accent font-mono text-xs font-bold text-accent-ink">
-          VH
-        </span>
-        <span className="font-semibold">VulnHunter</span>
-      </div>
+    <div>
       <h1 className="text-xl font-semibold">First-time setup</h1>
       <p className="mt-1 text-sm text-muted">
         Create the operator password. It is stored as a scrypt hash in{" "}
@@ -58,7 +53,7 @@ export default function SetupPage() {
 
       <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
         <Field label="Operator password" htmlFor="password" hint="Minimum 12 characters.">
-          <input
+          <PasswordField
             id="password"
             type="password"
             autoComplete="new-password"
@@ -70,7 +65,7 @@ export default function SetupPage() {
           />
         </Field>
         <Field label="Confirm password" htmlFor="confirm">
-          <input
+          <PasswordField
             id="confirm"
             type="password"
             autoComplete="new-password"

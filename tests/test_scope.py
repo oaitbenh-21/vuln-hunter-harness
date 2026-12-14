@@ -126,7 +126,7 @@ class PrivateHostBlocking(unittest.TestCase):
 
 class HtmlCommentStripping(unittest.TestCase):
     def test_documentation_examples_are_not_scope(self):
-        d = pathlib.Path(__file__).resolve().parents[1] / "programs" / "target"
+        d = pathlib.Path(__file__).resolve().parent / "fixtures" / "commented_scope"
         s = Scope.from_directory(d)
         # The scope.md comment block lists example patterns that must not leak in.
         self.assertEqual(s.in_scope, ["example.com", "*.example.com"])
