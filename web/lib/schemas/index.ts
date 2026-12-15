@@ -35,6 +35,7 @@ export const programUpdateSchema = programCreateSchema.partial().extend({
 export const assessmentCreateSchema = z.object({
   program: z.string().trim().min(2).max(64),
   name: z.string().trim().min(2).max(120),
+  objective: z.string().trim().max(4000).optional(),
   agents: z.array(z.string().trim().min(1).max(60)).min(1).max(12),
   mode: z.enum(["passive", "standard", "deep"]).default("passive"),
   confirmAuthorization: z.literal(true, {

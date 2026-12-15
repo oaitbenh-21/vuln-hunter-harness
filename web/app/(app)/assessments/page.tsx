@@ -30,9 +30,10 @@ export default function AssessmentsPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const [form, setForm] = useState<{ program: string; name: string; mode: (typeof MODES)[number]; agents: string[]; confirm: boolean }>({
+  const [form, setForm] = useState<{ program: string; name: string; objective: string; mode: (typeof MODES)[number]; agents: string[]; confirm: boolean }>({
     program: "",
     name: "",
+    objective: "",
     mode: "passive",
     agents: [],
     confirm: false,
@@ -52,10 +53,11 @@ export default function AssessmentsPage() {
     setFormError("");
     setBusy(true);
     try {
-      const agents = form.agents.length > 0 ? form.agents : ["recon", "misconfiguration"];
+      const agents = form.agents.length > 0 ? form.agents : ["goals", "planner", "worker"];
       const result = await apiMutate<{ assessment: Assessment }>("/api/assessments", "POST", {
         program: form.program,
         name: form.name,
+        objective: form.objective.trim() || form.name,
         mode: form.mode,
         agents,
         confirmAuthorization: true,
@@ -74,7 +76,7 @@ export default function AssessmentsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Assessments"
-        description="An assessment is a recorded, scoped run of agent steps. It only starts when the program is authorized."
+        description="An assessment is a recorded, scoped LLM agent run via claude.sh. It only starts when the program is authorized."
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setOpen((v) => !v)}>
             {open ? "Close form" : "New assessment"}
@@ -119,7 +121,7 @@ export default function AssessmentsPage() {
                   minLength={2}
                 />
               </Field>
-              <Field label="Mode" htmlFor="mode" hint="Deep enables active subdomain tooling and report generation.">
+              <Field label="Mode" htmlFor="mode" hint="Deep adds pentest and reporter LLM agents to the step sequence.">
                 <select
                   id="mode"
                   className="field"
@@ -131,12 +133,20 @@ export default function AssessmentsPage() {
                   ))}
                 </select>
               </Field>
+              <Field label="Objective" htmlFor="objective" hint="What the LLM agents should accomplish within scope.">
+                <textarea
+                  id="objective"
+                  className="field min-h-24"
+                  value={form.objective}
+                  onChange={(e) => setForm({ ...form, objective: e.target.value })}
+                  placeholder="Review the authorized surface and record verified findings in the ARTEX graph."
+                />
+              </Field>
               <div className="md:col-span-2">
                 <p className="label">Agents</p>
                 <div className="flex flex-wrap gap-2">
                   {(agentData?.agents ?? []).map((agent) => {
                     const selected = form.agents.includes(agent.name);
-                    const automated = (agent.engine ?? []).length > 0;
                     return (
                       <button
                         key={agent.name}
@@ -146,16 +156,15 @@ export default function AssessmentsPage() {
                         className={`badge ${
                           selected ? "border-accent/50 bg-[var(--accent-soft)] text-accent" : ""
                         }`}
-                        title={automated ? "Runs engine commands" : "Manual agent; recorded but not automated"}
+                        title="Runs as an LLM agent via claude.sh"
                       >
                         {agent.name}
-                        {automated ? "" : " (manual)"}
                       </button>
                     );
                   })}
                 </div>
                 <p className="mt-2 text-xs text-dim">
-                  Leave empty for the mode default. Manual agents are recorded in the run but do not receive automated engine steps.
+                  Leave empty for the mode default. Each selected agent runs as its own headless Claude Code session through claude.sh and writes results to the ARTEX graph.
                 </p>
               </div>
               <label className="flex items-start gap-2 text-sm text-muted md:col-span-2">

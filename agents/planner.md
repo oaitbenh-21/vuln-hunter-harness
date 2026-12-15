@@ -15,6 +15,16 @@ tools:
   question: true
   webfetch: true
   websearch: true
+  artex_graph_overview: true
+  artex_task_brief: true
+  artex_list_goals: true
+  artex_prove_goal: true
+  artex_add_intent: true
+  artex_list_intents: true
+  artex_list_constraints: true
+  artex_list_facts: true
+  artex_list_assets: true
+  artex_list_findings: true
 ---
 
 # Planner Agent
@@ -42,6 +52,17 @@ risk, and you keep the whole run inside scope.
 
 1. **Load context.** Run `vh scope show`, read `programs/<target>/program.md`,
    `rules.md`, and `vh status`. Read the previous plan with `vh plan` if it exists.
+   For ARTEX-tracked engagements, also read the knowledge graph with
+   `artex_graph_overview` / `artex_task_brief`, review goals with
+   `artex_list_goals`, and follow the ARTEX planner loop:
+   - read goals, intents, recent facts and assets from the graph;
+   - judge goals only with verified evidence via `artex_prove_goal` (a
+     `target_response` fact or unvalidated finding never proves a goal);
+   - add at most 4 genuinely new, non-duplicate directions with
+     `artex_add_intent`, with concrete target addresses and `asset_ids` /
+     `parent_ids` when available; do not re-dispatch covered directions or chase
+     clues yourself;
+   - respect constraints from `artex_list_constraints` and the program rules.
 2. **Build or refresh the plan.** Run `vh plan`. It derives tasks from the scope
    and discovered assets. Prefer `vh plan` over hand-editing `plan.json`.
 3. **Rank.** High-value first: authenticated API/GraphQL, object identifiers

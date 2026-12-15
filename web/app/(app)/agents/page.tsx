@@ -12,7 +12,7 @@ export default function AgentsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Agents"
-        description="Review task progress, assessment assignments and granted tools by specialist."
+        description="ARTEX-style specialists run as headless Claude Code sessions via claude.sh, with guarded engine and graph tools."
         actions={<Link className="btn" href="/activity">Activity log</Link>}
       />
 
@@ -38,7 +38,8 @@ export default function AgentsPage() {
                 <div className="grid gap-3 px-5 pb-5 text-sm text-muted">
                   <p>{agent.description}</p>
                   <div className="flex flex-wrap gap-2">Mode: {agent.mode}
-                    {agent.engine?.length ? agent.engine.map(cmd=><span key={cmd} className="tag">vh {cmd}</span>) : <span className="tag">manual</span>}
+                    <span className="tag">runtime: {agent.runtime ?? "claude.sh"}</span>
+                    {agent.engine?.length ? agent.engine.map((cmd) => <span key={cmd} className="tag">{cmd}</span>) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">Tools granted ({agent.tools.length})
                     {agent.tools.map(tool=><span key={tool} className="tag">{tool}</span>)}

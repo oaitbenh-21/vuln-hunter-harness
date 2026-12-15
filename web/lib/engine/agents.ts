@@ -7,27 +7,25 @@ import { listAssessments } from "./assessments";
 import type { AgentInfo, PlanTask } from "@/types";
 
 export const AGENT_ENGINE: Record<string, string[]> = {
-  planner: ["plan", "status"],
-  recon: ["recon", "fingerprint"],
-  dir_finder: ["dirs"],
-  web_hunter: [],
-  api_hunter: ["api"],
-  graphql_hunter: ["graphql"],
-  code_review: [],
-  misconfiguration: ["misconfig"],
-  reports: ["report"],
+  planner: ["artex graph_overview", "artex add_intent", "artex prove_goal"],
+  goals: ["artex set_goals", "artex set_constraints"],
+  worker: ["artex task_brief", "artex record_fact", "artex insert_assets", "artex report_finding"],
+  pentest: ["artex record_fact", "artex report_finding", "scope/http"],
+  mainagent: ["artex add_hint", "artex add_intent", "artex set_goals"],
+  auto: ["artex set_goals", "artex add_intent", "artex set_constraints"],
+  reporter: ["findings", "artex list_findings"],
+  retester: ["artex get_finding_retest_context", "artex record_finding_retest_result"],
 };
 
 const ORDER = [
   "planner",
-  "recon",
-  "dir_finder",
-  "web_hunter",
-  "api_hunter",
-  "graphql_hunter",
-  "code_review",
-  "misconfiguration",
-  "reports",
+  "goals",
+  "worker",
+  "pentest",
+  "mainagent",
+  "auto",
+  "reporter",
+  "retester",
 ];
 
 export async function listPlans(target?: string): Promise<Array<{ target: string; tasks: PlanTask[] }>> {
@@ -77,6 +75,7 @@ export async function listAgents(): Promise<AgentInfo[]> {
       tasksDone: done,
       tasksTotal: total,
       findings: findings.filter((f) => (f.agent || "") === name).length,
+      runtime: "claude.sh",
       engine: AGENT_ENGINE[name] ?? [],
     });
   }

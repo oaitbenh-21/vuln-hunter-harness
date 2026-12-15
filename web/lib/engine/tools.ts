@@ -7,6 +7,7 @@ const execFileAsync = promisify(execFile);
 const CATALOG: Array<{ name: string; category: string; description: string }> = [
   { name: "python3", category: "runtime", description: "Python runtime for the VulnHunter engine." },
   { name: "opencode", category: "runtime", description: "OpenCode CLI that runs the agent catalog." },
+  { name: "claude", category: "runtime", description: "Claude Code CLI launched by claude.sh for LLM agent runs." },
   { name: "node", category: "runtime", description: "Node.js runtime for the web control panel." },
   { name: "curl", category: "http", description: "Fallback HTTPS transfer for manual verification." },
   { name: "jq", category: "utility", description: "JSON processor used by several shell recipes." },

@@ -1,12 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useOverview, usePrograms } from "@/hooks/use-api";
+import { useRouter } from "next/navigation";
+import { useAssessmentAction, useAgents, useCreateAssessment, useOverview, usePrograms } from "@/hooks/use-api";
+import { ApiClientError } from "@/lib/client/api";
 import { Boxes, Crosshair, ShieldAlert, ClipboardCheck, Plus, RefreshCw } from 'lucide-react';
 import {
   AssessmentStatusBadge,
   EmptyState,
   ErrorState,
+  Field,
   PageHeader,
   Panel,
   SeverityBadge,
@@ -19,15 +23,47 @@ import { SeverityChart, TaskProgressChart } from "@/components/charts/overview-c
 export default function OverviewPage() {
   const { data, error, isLoading, isFetching, refetch } = useOverview();
   const programs = usePrograms();
+  const agentData = useAgents();
+  const createAssessment = useCreateAssessment();
+  const assessmentAction = useAssessmentAction();
+  const router = useRouter();
+  const [llmProgram, setLlmProgram] = useState("");
+  const [llmAgent, setLlmAgent] = useState("pentest");
+  const [llmObjective, setLlmObjective] = useState("");
+  const [llmConfirm, setLlmConfirm] = useState(false);
+  const [llmError, setLlmError] = useState("");
 
   const severity = data?.severity;
   const total = severity ? Object.values(severity).reduce((a,b) => a+b,0) : 0;
+  const authorizedPrograms = (programs.data ?? []).filter((p) => p.authorized);
+  const llmAgents = agentData.data?.agents ?? [];
+  const llmBusy = createAssessment.isPending || assessmentAction.isPending;
+
+  async function runLlmAgent(event: React.FormEvent) {
+    event.preventDefault();
+    setLlmError("");
+    const objective = llmObjective.trim();
+    try {
+      const { assessment } = await createAssessment.mutateAsync({
+        program: llmProgram,
+        name: objective ? objective.slice(0, 80) : `${llmAgent} run`,
+        objective: objective || `Run the ${llmAgent} agent within the authorized scope of ${llmProgram}.`,
+        agents: [llmAgent],
+        mode: "standard",
+        confirmAuthorization: true,
+      });
+      await assessmentAction.mutateAsync({ id: assessment.id, action: "start" });
+      router.push(`/assessments/${assessment.id}`);
+    } catch (err) {
+      setLlmError(err instanceof ApiClientError ? err.message : "Could not start the LLM agent");
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Overview"
-        description="Assessment progress and findings from the local engine."
+        description="Assessment progress and findings from the local engine and LLM agents."
         actions={
           <>
           <button className="btn" aria-label="Refresh overview" disabled={isFetching} onClick={() => { void refetch(); void programs.refetch(); }}><RefreshCw size={16} className={isFetching ? 'spin' : ''}/></button>
@@ -49,6 +85,69 @@ export default function OverviewPage() {
             <Link href="/assets"><span><Crosshair size={16}/>Assets</span><strong>{data.metrics.assets}</strong><small>{data.metrics.endpoints} endpoints</small></Link>
             <Link href="/findings"><span><ShieldAlert size={16}/>Findings</span><strong>{total}</strong><small>{data.metrics.candidateFindings} to review</small></Link>
           </div>
+
+          <Panel title="Run LLM agent" action={<span className="tag">claude.sh</span>}>
+            {authorizedPrograms.length === 0 ? (
+              <p className="text-sm text-muted">
+                Mark a program authorized first. The LLM runner refuses to start otherwise.
+              </p>
+            ) : (
+              <form onSubmit={runLlmAgent} className="grid gap-4 md:grid-cols-3">
+                <Field label="Program" htmlFor="llm-program">
+                  <select
+                    id="llm-program"
+                    className="field"
+                    value={llmProgram}
+                    onChange={(e) => setLlmProgram(e.target.value)}
+                    required
+                  >
+                    <option value="" disabled>Select an authorized program</option>
+                    {authorizedPrograms.map((program) => (
+                      <option key={program.slug} value={program.slug}>{program.name} ({program.slug})</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Agent" htmlFor="llm-agent">
+                  <select
+                    id="llm-agent"
+                    className="field"
+                    value={llmAgent}
+                    onChange={(e) => setLlmAgent(e.target.value)}
+                    required
+                  >
+                    {llmAgents.map((agent) => (
+                      <option key={agent.name} value={agent.name}>{agent.name}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Objective" htmlFor="llm-objective">
+                  <input
+                    id="llm-objective"
+                    className="field"
+                    value={llmObjective}
+                    onChange={(e) => setLlmObjective(e.target.value)}
+                    placeholder="Assess the authorized surface and record verified findings"
+                  />
+                </Field>
+                <label className="flex items-start gap-2 text-sm text-muted md:col-span-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                    checked={llmConfirm}
+                    onChange={(e) => setLlmConfirm(e.target.checked)}
+                    required
+                  />
+                  <span>I confirm this LLM agent run is limited to the program scope and its rate limits.</span>
+                </label>
+                {llmError ? <div className="md:col-span-3"><ErrorState message={llmError} /></div> : null}
+                <div className="md:col-span-3">
+                  <button type="submit" className="btn btn-primary" disabled={llmBusy || !llmConfirm || !llmProgram}>
+                    {llmBusy ? "Starting LLM agent…" : "Run LLM agent"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </Panel>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Findings by severity" action={<Link href="/reports" className="link text-xs">Reports ({data.metrics.reports})</Link>}>

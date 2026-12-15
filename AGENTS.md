@@ -50,6 +50,8 @@ python3 scripts/vh plan          # build the assessment plan
 python3 scripts/vh recon --active --domain <root>   # passive-first recon
 python3 scripts/vh status         # progress summary
 python3 scripts/vh report         # generate reports from validated findings
+python3 scripts/vh artex list_tools   # ARTEX graph tool catalog
+python3 scripts/vh artex graph_overview --program <target>
 
 # Web control panel (from web/)
 cd web && npm run dev
@@ -62,15 +64,14 @@ external-tool registry.
 
 | Agent | File | Responsibility |
 |---|---|---|
-| `planner` | `agents/planner.md` | Reads scope, builds the plan, delegates, tracks progress. |
-| `recon` | `agents/recon.md` | Passive subdomain/DNS/service discovery and fingerprinting. |
-| `dir_finder` | `agents/dir_finder.md` | Safe content/directory discovery against a wordlist. |
-| `web_hunter` | `agents/web_hunter.md` | Hypothesis-driven web app testing (XSS, IDOR, SSRF, …). |
-| `api_hunter` | `agents/api_hunter.md` | REST/OpenAPI review (BOLA, mass assignment, …). |
-| `graphql_hunter` | `agents/graphql_hunter.md` | GraphQL introspection and authorization review. |
-| `code_review` | `agents/code_review.md` | Independent validation; the only agent that promotes a finding. |
-| `misconfiguration` | `agents/misconfiguration.md` | Headers, CORS, TLS, cookies, exposed admin/debug. |
-| `reports` | `agents/reports.md` | Submission-ready Markdown/JSON reports. |
+| `planner` | `agents/planner.md` | Reads scope and the ARTEX graph, judges goals, adds intents, tracks progress. |
+| `goals` | `agents/goals.md` | Decomposes the engagement into verifiable goals and explicit constraints. |
+| `worker` | `agents/worker.md` | Completes one intent via the guarded engine and writes graph deltas. |
+| `pentest` | `agents/pentest.md` | Solo end-to-end authorized pentest with adversarial verification. |
+| `mainagent` | `agents/mainagent.md` | Human interface: progress answers and steering via hints/goals/intents. |
+| `auto` | `agents/auto.md` | Operations and dispatch orchestrator; no direct probing. |
+| `reporter` | `agents/reporter.md` | Detailed Markdown report for one validated finding. |
+| `retester` | `agents/retester.md` | Minimal targeted retest of one registered finding with a verdict. |
 
 Edit the **canonical** spec in `agents/`, then run `make sync` to regenerate the
 native OpenCode agent. Never hand-edit `.opencode/agents/` (it is generated).
@@ -83,9 +84,10 @@ candidate → needs_review → validated → reported
                      ↘ duplicate / informational
 ```
 
-- Hunters create **candidates**; they never mark a finding `validated`.
-- `code_review` runs the 7-question gate (`vh validate`) and promotes or rejects.
-- `reports` writes reports **only** for validated findings.
+- Workers/pentest create **candidates**; they never mark a finding `validated`.
+- Validation (`vh validate`) promotes or rejects findings.
+- `reporter` writes reports **only** for validated findings; `retester` records
+  reproduced/fixed/inconclusive verdicts on registered findings.
 
 ## Development
 

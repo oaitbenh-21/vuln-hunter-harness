@@ -4,8 +4,6 @@
       "Read",
       "Glob",
       "Grep",
-      "WebSearch",
-      "WebFetch",
       "Bash(python3 scripts/vh:*)",
       "Bash(python3 -m unittest:*)",
       "Bash(python3 scripts/sync_agents.py:*)",

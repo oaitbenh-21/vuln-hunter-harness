@@ -4,6 +4,13 @@ import { safeSlug, safeResolve, PathSecurityError } from "../lib/engine/root";
 import { redact, redactObject } from "../lib/engine/redact";
 import { parseFrontmatter } from "../lib/engine/frontmatter";
 import { buildArgs, EngineError, parseJsonOutput, runEngine } from "../lib/engine/exec";
+import {
+  AgentRunnerError,
+  CLAUDE_ALLOWED_TOOLS,
+  buildClaudeArgs,
+  listKnownAgents,
+  validateAgentName,
+} from "../lib/engine/agent-runner";
 
 test("safeSlug accepts valid identifiers", () => {
   assert.equal(safeSlug("target"), "target");
@@ -73,6 +80,34 @@ test("parseJsonOutput extracts a JSON object from mixed output", () => {
     durationMs: 1,
   });
   assert.deepEqual(result, { allowed: true });
+});
+
+test("validateAgentName accepts canonical names and rejects invalid ones", () => {
+  assert.equal(validateAgentName("worker"), "worker");
+  assert.equal(validateAgentName("planner"), "planner");
+  assert.throws(() => validateAgentName("../etc"), AgentRunnerError);
+  assert.throws(() => validateAgentName("has space"), AgentRunnerError);
+  assert.throws(() => validateAgentName(""), AgentRunnerError);
+});
+
+test("buildClaudeArgs launches claude.sh headlessly with an allowlisted tool set", () => {
+  const args = buildClaudeArgs("worker", "Check the graph");
+  assert.ok(args.includes("--print"));
+  assert.ok(args.includes("--no-session-persistence"));
+  assert.equal(args[args.indexOf("--agent") + 1], "worker");
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+  assert.equal(args[args.indexOf("--allowedTools") + 1], CLAUDE_ALLOWED_TOOLS);
+  assert.ok(CLAUDE_ALLOWED_TOOLS.includes("Bash(python3 scripts/vh:*)"));
+  assert.ok(!CLAUDE_ALLOWED_TOOLS.includes("Bash(curl"));
+  assert.equal(args[args.length - 1], "Check the graph");
+  assert.throws(() => buildClaudeArgs("worker", "   "), AgentRunnerError);
+});
+
+test("listKnownAgents contains the ARTEX-derived specialists", async () => {
+  const agents = await listKnownAgents();
+  for (const name of ["auto", "goals", "mainagent", "pentest", "planner", "reporter", "retester", "worker"]) {
+    assert.ok(agents.includes(name), `expected ${name} in agents/`);
+  }
 });
 
 test("runEngine stops before launch when the signal is already aborted", async () => {

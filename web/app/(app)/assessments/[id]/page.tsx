@@ -81,6 +81,14 @@ export default function AssessmentDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <Panel title="Run">
+          <p className="mb-3 text-xs text-muted">
+            LLM runtime: headless Claude Code via <span className="font-mono">./claude.sh</span>
+          </p>
+          {assessment.objective ? (
+            <p className="mb-3 rounded-[var(--radius-sm)] border border-border p-3 text-sm text-muted">
+              {assessment.objective}
+            </p>
+          ) : null}
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-xs text-muted">Identifier</dt>
@@ -123,12 +131,12 @@ export default function AssessmentDetailPage() {
           {assessment.summary ? (
             <pre className="code max-h-80">{assessment.summary}</pre>
           ) : (
-            <EmptyState title="No steps yet" description="Start the assessment to execute its engine steps." />
+            <EmptyState title="No steps yet" description="Start the assessment to run its LLM agents via claude.sh." />
           )}
         </Panel>
       </div>
 
-      <Panel title="Last engine output">
+      <Panel title="LLM agent output">
         {assessment.output ? (
           <pre className="code max-h-[28rem]">{assessment.output}</pre>
         ) : (

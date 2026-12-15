@@ -49,6 +49,8 @@ python3 scripts/vh plan          # build the assessment plan
 python3 scripts/vh recon --active --domain <root>   # passive-first recon
 python3 scripts/vh status         # progress summary
 python3 scripts/vh report         # generate reports from validated findings
+python3 scripts/vh artex list_tools   # ARTEX graph tool catalog
+python3 scripts/vh artex graph_overview --program <target>
 
 # Web control panel (from web/)
 cd web && npm run dev      # development server
@@ -57,10 +59,13 @@ cd web && npm run build    # production build
 
 ## Agents
 
-Nine specialists are defined canonically in `agents/` and surfaced as native
-subagents in both `.opencode/agents/` (OpenCode) and `.claude/agents/` (Claude
-Code). The `.claude/agents/*.md` files are thin, self-contained wrappers that
-delegate the full contract to the canonical spec. Edit `agents/`, then:
+Eight ARTEX-style specialists are defined canonically in `agents/` (`planner`,
+`goals`, `worker`, `pentest`, `mainagent`, `auto`, `reporter`, `retester`) and
+surfaced as native subagents in both `.opencode/agents/` (OpenCode) and
+`.claude/agents/` (Claude Code). The `.claude/agents/*.md` files are thin,
+self-contained wrappers that delegate the full contract to the canonical spec.
+They use the guarded engine tools (`vh_*`) and ARTEX graph tools (`artex_*`).
+Edit `agents/`, then:
 
 ```bash
 make sync        # regenerate .opencode/agents
@@ -79,6 +84,20 @@ make build        # cd web && npm run build
 
 Python tests live in `tests/test_*.py` (stdlib `unittest`, no dependencies);
 TypeScript tests live in `web/tests/*.test.ts` (`node:test` via tsx).
+
+## LLM agent runtime (`claude.sh`)
+
+The web dashboard runs assessments and dashboard-initiated agents as headless
+Claude Code sessions through `./claude.sh` (`--print --agent <name>`). The
+process launches `claude` with the project agents from `.claude/agents/`. In that
+runtime:
+
+- Invoke ARTEX graph tools via Bash:
+  `python3 scripts/vh artex <tool> --program <slug> --agent <name> --args '<json>'`
+- Invoke the guarded engine via Bash:
+  `python3 scripts/vh <scope|http|recon|dirs|misconfig|graphql|api|findings|validate|report> --program <slug> ...`
+- Never use raw `curl`/`wget` against a target; never leave the authorized scope.
+- Confirmed findings are candidates only; never mark one `validated`.
 
 ## Security boundaries
 

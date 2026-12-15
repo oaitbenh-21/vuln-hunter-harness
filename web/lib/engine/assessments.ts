@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { WEB_ASSESSMENTS } from "./root";
 import { readJson, writeJsonAtomic } from "./json";
-import { runEngine, type EngineCommand } from "./exec";
 import { redact } from "./redact";
 import { getProgram } from "./programs";
 import { recordActivity } from "./activity";
-import type { Assessment } from "@/types";
+import { AgentRunnerError, assertKnownAgent, runClaudeAgent } from "./agent-runner";
+import type { Assessment, Program } from "@/types";
 import type { AssessmentCreateInput } from "@/lib/schemas";
 
 interface AssessmentStore {
@@ -15,18 +15,9 @@ interface AssessmentStore {
 const running = new Map<string, { cancelled: boolean; controller: AbortController }>();
 
 const MODE_AGENTS: Record<Assessment["mode"], string[]> = {
-  passive: ["recon", "misconfiguration"],
-  standard: ["recon", "misconfiguration", "api_hunter", "graphql_hunter"],
-  deep: [
-    "recon",
-    "dir_finder",
-    "misconfiguration",
-    "api_hunter",
-    "graphql_hunter",
-    "web_hunter",
-    "code_review",
-    "reports",
-  ],
+  passive: ["goals", "planner", "worker"],
+  standard: ["goals", "planner", "worker", "retester"],
+  deep: ["goals", "planner", "worker", "pentest", "retester", "reporter"],
 };
 
 async function load(): Promise<AssessmentStore> {
@@ -52,21 +43,32 @@ export async function createAssessment(input: AssessmentCreateInput): Promise<As
   const store = await load();
   const now = new Date().toISOString();
   const agents = input.agents?.length ? input.agents : MODE_AGENTS[input.mode];
+  const validatedAgents: string[] = [];
+  for (const agent of agents) {
+    try {
+      validatedAgents.push(await assertKnownAgent(agent));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid agent";
+      throw new AgentRunnerError(message);
+    }
+  }
   const target = input.program;
+  const objective = input.objective?.trim() || `Run a ${input.mode} authorized assessment of ${input.program}.`;
   const assessment: Assessment = {
     id: randomUUID(),
     program: input.program,
     target,
     name: input.name,
-    agents,
+    objective,
+    agents: validatedAgents,
     mode: input.mode,
     status: "draft",
     createdAt: now,
     startedAt: null,
     finishedAt: null,
-    command: `python3 scripts/vh plan --target ${target}`,
+    command: `./claude.sh --print --agent ${validatedAgents[0]}`,
     exitCode: null,
-    summary: "Assessment created. Not started.",
+    summary: "Assessment created. LLM agents not started.",
     output: "",
   };
   store.assessments.push(assessment);
@@ -77,7 +79,7 @@ export async function createAssessment(input: AssessmentCreateInput): Promise<As
     target,
     assessmentId: assessment.id,
     result: "ok",
-    metadata: { mode: input.mode, agents },
+    metadata: { mode: input.mode, agents: validatedAgents, runtime: "claude.sh" },
   });
   return assessment;
 }
@@ -101,81 +103,38 @@ export async function deleteAssessment(id: string): Promise<void> {
   await save(store);
 }
 
-interface StepPlan {
-  agent: string;
-  label: string;
-  command: EngineCommand | null;
-  note?: string;
-}
-
-function firstInScopeUrl(inScope: string[]): string | null {
-  for (const entry of inScope) {
-    const candidate = entry.replace(/^\*\./, "https://");
-    const normalized = /^https?:\/\//i.test(candidate)
-      ? candidate
-      : entry.includes(".") && !entry.includes("*") && !entry.includes("/")
-        ? `https://${entry}`
-        : null;
-    if (!normalized) continue;
-    try {
-      const url = new URL(normalized);
-      if (url.protocol === "http:" || url.protocol === "https:") return url.toString();
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
-function planStep(agent: string, assessment: Assessment, seedUrl: string | null): StepPlan {
-  const target = assessment.target;
-  const deep = assessment.mode === "deep";
-  switch (agent) {
-    case "planner":
-      return { agent, label: "Refresh plan", command: { kind: "plan", target } };
-    case "recon":
-      return {
-        agent,
-        label: deep ? "Recon (active probing)" : "Recon (passive)",
-        command: { kind: "recon", target, active: deep },
-      };
-    case "misconfiguration":
-      return { agent, label: "Misconfiguration review", command: { kind: "misconfig", target, all: true } };
-    case "api_hunter":
-      return { agent, label: "API surface review", command: { kind: "api", target, all: true } };
-    case "graphql_hunter":
-      return { agent, label: "GraphQL review", command: { kind: "graphql", target, all: true } };
-    case "dir_finder":
-      return seedUrl
-        ? { agent, label: `Content discovery (${seedUrl})`, command: { kind: "dirs", target, url: seedUrl } }
-        : {
-            agent,
-            label: "Content discovery",
-            command: null,
-            note: "Skipped: no in-scope HTTP URL to seed discovery.",
-          };
-    case "reports":
-      return {
-        agent,
-        label: "Generate reports for validated findings",
-        command: { kind: "report", target, all: true, minSeverity: "low" },
-      };
-    case "web_hunter":
-      return {
-        agent,
-        label: "Manual web testing",
-        command: null,
-        note: "Manual agent: run targeted checks against the ingested endpoints. Not automated.",
-      };
-    case "code_review":
-      return {
-        agent,
-        label: "Validation pass",
-        command: { kind: "validate", target, all: true },
-      };
-    default:
-      return { agent, label: agent, command: null, note: "No engine binding for this agent." };
-  }
+function buildAgentPrompt(agent: string, assessment: Assessment, program: Program): string {
+  const scope = {
+    inScope: program.inScope,
+    outOfScope: program.outOfScope,
+    forbiddenActions: program.forbiddenActions,
+    rules: program.rules,
+    rps: program.rps,
+    concurrency: program.concurrency,
+    maxRequestsPerMinute: program.maxRequestsPerMinute,
+  };
+  return [
+    `You are running as the "${agent}" agent for VulnHunter.`,
+    "Runtime: headless Claude Code launched through ./claude.sh from the repository root.",
+    `Program: ${program.name} (slug: ${program.slug})`,
+    "Authorization: confirmed by the operator; the program is authorized.",
+    `Assessment: ${assessment.name}`,
+    `Objective: ${assessment.objective || assessment.name}`,
+    `Mode: ${assessment.mode}`,
+    "",
+    "Authorized scope and hard constraints (do not violate):",
+    JSON.stringify(scope, null, 2),
+    "",
+    "Runtime contract:",
+    `- Never send a raw curl/HTTP request. Use the guarded engine: python3 scripts/vh <scope|http|recon|dirs|misconfig|graphql|api|findings|validate|report> --program ${program.slug} ...`,
+    `- Use the ARTEX graph tools through the CLI: python3 scripts/vh artex <tool> --program ${program.slug} --agent ${agent} --args '<json>'`,
+    `- Start with: python3 scripts/vh artex task_brief --program ${program.slug} --json`,
+    "- Confirmed findings are candidates only; never mark a finding validated yourself.",
+    "- Redact secrets, cookies, tokens and personal data from recorded evidence and output.",
+    `- Follow your canonical contract in agents/${agent}.md and your wrapper in .claude/agents/${agent}.md.`,
+    "",
+    "Return a concise summary of what you did, which facts/findings you recorded, and any blockers.",
+  ].join("\n");
 }
 
 export async function startAssessment(id: string, actor: string): Promise<Assessment> {
@@ -198,7 +157,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
     startedAt,
     finishedAt: null,
     exitCode: null,
-    summary: "Assessment started.",
+    summary: "Assessment started with Claude Code LLM agents (claude.sh).",
     output: "",
   });
   await recordActivity({
@@ -207,7 +166,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
     target: assessment.target,
     assessmentId: id,
     result: "ok",
-    metadata: { mode: assessment.mode, agents: assessment.agents },
+    metadata: { mode: assessment.mode, agents: assessment.agents, runtime: "claude.sh" },
   });
 
   void execute(id, assessment, state, actor).catch(async (error: unknown) => {
@@ -238,35 +197,56 @@ async function execute(
   actor: string,
 ): Promise<void> {
   const program = await getProgram(assessment.program);
-  const seedUrl = program ? firstInScopeUrl(program.inScope) : null;
-  const steps = assessment.agents.map((agent) => planStep(agent, assessment, seedUrl));
-  const lines: string[] = [];
+  if (!program) throw new Error("Program not found");
+  if (!program.authorized) throw new Error("Program is not authorized. Confirm written permission before running.");
+
+  const lines: string[] = [`[llm] runtime: ./claude.sh (Claude Code, agent per step)`];
+  const outputs: string[] = [];
   let failures = 0;
 
-  for (const step of steps) {
+  for (const agent of assessment.agents) {
     if (state.cancelled || state.controller.signal.aborted) break;
-    if (!step.command) {
-      lines.push(`[skip] ${step.agent}: ${step.note ?? "no engine command"}`);
+    const label = `${agent} agent`;
+    lines.push(`[run] ${agent}: ${label}`);
+    await patch(id, {
+      summary: lines.join("\n"),
+      command: `./claude.sh --print --agent ${agent}`,
+    });
+    let result;
+    try {
+      result = await runClaudeAgent({
+        agent,
+        prompt: buildAgentPrompt(agent, assessment, program),
+        signal: state.controller.signal,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      failures += 1;
+      lines.push(`[failed] ${agent}: ${message}`);
       await patch(id, { summary: lines.join("\n") });
       continue;
     }
-    lines.push(`[run] ${step.agent}: ${step.label}`);
-    await patch(id, { summary: lines.join("\n"), command: [step.command.kind, step.command.target].join(" ") });
-    const result = await runEngine(step.command, undefined, state.controller.signal);
     if (result.aborted || state.cancelled) {
-      lines.push(`[cancelled] ${step.agent}: ${step.label}`);
-      if (result.stdout) {
-        await patch(id, { output: redact(result.stdout.slice(0, 200_000)) });
-      }
+      lines.push(`[cancelled] ${agent}: ${label}`);
+      if (result.stdout.trim()) outputs.push(`### ${agent}\n${result.stdout.trim()}`);
+      await patch(id, {
+        summary: lines.join("\n"),
+        output: redact(outputs.join("\n\n").slice(-200_000)),
+      });
       break;
     }
     const ok = result.exitCode === 0;
     if (!ok) failures += 1;
     lines.push(
-      `[${ok ? "ok" : `exit ${result.exitCode}`}] ${step.agent} in ${Math.round(result.durationMs / 1000)}s`,
+      `[${ok ? "ok" : `exit ${result.exitCode}`}] ${agent} in ${Math.round(result.durationMs / 1000)}s`,
     );
+    if (result.timedOut) lines.push(`[timeout] ${agent}: LLM run exceeded its time budget`);
     if (result.stderr.trim()) lines.push(redact(result.stderr.trim().slice(0, 2000)));
-    await patch(id, { summary: lines.join("\n"), output: redact(result.stdout.slice(0, 200_000)) });
+    if (result.stdout.trim()) outputs.push(`### ${agent}\n${result.stdout.trim()}`);
+    await patch(id, {
+      summary: lines.join("\n"),
+      output: redact(outputs.join("\n\n").slice(-200_000)),
+    });
   }
 
   running.delete(id);
@@ -292,7 +272,7 @@ async function execute(
     target: assessment.target,
     assessmentId: id,
     result: status,
-    metadata: { failures },
+    metadata: { failures, runtime: "claude.sh" },
   });
 }
 
@@ -302,7 +282,7 @@ export async function cancelAssessment(id: string, actor = "operator"): Promise<
 
   const state = running.get(id);
   const note = state
-    ? "[cancelled] Cancel requested by operator; stopping the current engine step."
+    ? "[cancelled] Cancel requested by operator; stopping the current LLM agent step."
     : "[cancelled] Stale running record cleared by operator; no live process remained.";
   if (!state && assessment.status !== "running") return assessment;
 

@@ -518,6 +518,40 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_artex(args: argparse.Namespace) -> int:
+    from .artex import ArtexToolError, call_tool, render_human
+
+    if getattr(args, "program", None) and not getattr(args, "target", None):
+        args.target = Path(args.program).name
+    ws = make_workspace(args)
+    scope = load_scope(ws, args)
+    store = Store(ws)
+    if args.input:
+        raw = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
+    else:
+        raw = args.args or "{}"
+    try:
+        payload = json.loads(raw) if raw.strip() else {}
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Invalid JSON arguments for artex: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise SystemExit("ARTEX tool arguments must be a JSON object.")
+    try:
+        result = call_tool(
+            args.tool,
+            payload,
+            ws=ws,
+            scope=scope,
+            store=store,
+            agent=getattr(args, "agent", None) or "worker",
+        )
+    except ArtexToolError as exc:
+        emit(args, {"ok": False, "error": str(exc)}, f"[artex] error: {exc}")
+        return 1
+    emit(args, result, render_human(args.tool, result))
+    return 0
+
+
 def cmd_tools(args: argparse.Namespace) -> int:
     from .tools_registry import TOOLS, check_installed
 
@@ -698,6 +732,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--all", action="store_true")
     sp.add_argument("--min-severity", default="informational")
     sp.set_defaults(func=cmd_report)
+
+    sp = sub.add_parser(
+        "artex",
+        parents=[common],
+        help="ARTEX-compatible graph tools (facts, assets, findings, goals, intents)",
+    )
+    sp.add_argument("tool", nargs="?", default="list_tools", help="ARTEX tool name (default: list_tools)")
+    sp.add_argument("--args", default="{}", help="Tool arguments as a JSON object")
+    sp.add_argument("--input", help="Path to a JSON file with tool arguments, or '-' for stdin")
+    sp.add_argument("--agent", default="worker", help="Origin agent name recorded on writes")
+    sp.set_defaults(func=cmd_artex)
 
     sp = sub.add_parser("tools", parents=[common], help="List the tool registry and install state")
     sp.add_argument("tool", nargs="?", default="", help="Show one tool's full spec")

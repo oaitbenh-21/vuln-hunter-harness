@@ -144,6 +144,7 @@ export interface Assessment {
   program: string;
   target: string;
   name: string;
+  objective?: string;
   agents: string[];
   mode: "passive" | "standard" | "deep";
   status: "draft" | "running" | "completed" | "failed" | "cancelled";
@@ -168,6 +169,7 @@ export interface AgentInfo {
   tasksDone: number;
   tasksTotal: number;
   findings: number;
+  runtime?: string;
   engine?: string[];
 }
 

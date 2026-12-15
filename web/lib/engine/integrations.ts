@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { ROOT } from "./root";
 import { readJson } from "./json";
@@ -44,6 +45,21 @@ export async function listIntegrations(): Promise<Integration[]> {
     detail: installed("opencode")
       ? `Agents and commands are discovered from .opencode/.`
       : "opencode binary not found on PATH.",
+  });
+
+  const claudeBin = installed("claude");
+  const claudeSh = existsSync(path.join(ROOT, "claude.sh"));
+  out.push({
+    name: "Claude Code LLM runtime",
+    type: "llm",
+    configured: claudeBin && claudeSh,
+    enabled: claudeBin && claudeSh,
+    status: claudeBin && claudeSh ? "connected" : "error",
+    detail: claudeBin && claudeSh
+      ? "LLM agent runs use ./claude.sh (headless Claude Code) with the agents in agents/."
+      : !claudeSh
+        ? "claude.sh not found in the project root."
+        : "claude binary not found on PATH.",
   });
 
   const reconProviders = ["subfinder", "assetfinder", "amass"].filter(installed);

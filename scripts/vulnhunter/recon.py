@@ -6,6 +6,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import urlparse
 
 from .config import Workspace
 from .fingerprint import fingerprint, merge_fingerprints
@@ -65,9 +66,15 @@ def dns_resolve(hosts: Iterable[str]) -> dict[str, list[str]]:
 def probe_http(hosts: Iterable[str], client: HttpClient, max_workers: int = 4) -> list[Asset]:
     assets: list[Asset] = []
 
+    def candidates_for(host: str) -> list[str]:
+        # A host may arrive scheme-less (`localhost:3001`) or as a full URL
+        # (`http://localhost:3001/`). Never prepend a scheme to an existing URL.
+        if "://" in host:
+            return [host if host.endswith("/") else host + "/"]
+        return [f"{scheme}://{host}/" for scheme in ("https", "http")]
+
     def probe(host: str) -> Asset | None:
-        for scheme in ("https", "http"):
-            url = f"{scheme}://{host}/"
+        for url in candidates_for(host):
             decision = client.scope.check(url)
             if not decision.allowed:
                 continue
@@ -76,7 +83,7 @@ def probe_http(hosts: Iterable[str], client: HttpClient, max_workers: int = 4) -
                 continue
             fp = fingerprint(resp) if resp.status and not resp.blocked else {}
             return Asset(
-                host=host,
+                host=urlparse(url).netloc.lower() or host,
                 url=url,
                 status=resp.status,
                 title=fp.get("title", ""),

@@ -53,6 +53,17 @@ class Store:
             if key in seen:
                 existing = seen[key]
                 existing.tech = sorted(set(existing.tech) | set(a.tech))
+                # Later passes (e.g. fingerprint) carry richer data than the
+                # initial probe; keep the best values without losing first_seen.
+                if a.title:
+                    existing.title = a.title
+                if a.server:
+                    existing.server = a.server
+                if a.status:
+                    existing.status = a.status
+                if a.headers:
+                    existing.headers = {**existing.headers, **a.headers}
+                existing.first_seen = existing.first_seen or a.first_seen
                 existing.last_seen = a.last_seen or utc_now()
             else:
                 seen[key] = a

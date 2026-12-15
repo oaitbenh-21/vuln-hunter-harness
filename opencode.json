@@ -1,7 +1,22 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "skills": {
-    "paths": ["./recommended-skills/results-storage", "./recommended-skills/pentest-report"]
+    "paths": [
+      "./recommended-skills/api-recon",
+      "./recommended-skills/api-security",
+      "./recommended-skills/bbot-recon",
+      "./recommended-skills/codeaudit",
+      "./recommended-skills/edr-bypass-re",
+      "./recommended-skills/finding-evidence",
+      "./recommended-skills/ghidra",
+      "./recommended-skills/gsc-sast",
+      "./recommended-skills/nuclei-scan",
+      "./recommended-skills/patch-diff",
+      "./recommended-skills/playwright-cli",
+      "./recommended-skills/rea",
+      "./recommended-skills/scopesentry",
+      "./recommended-skills/third-party-code-review"
+    ]
   },
   "instructions": [
     "CLAUDE.md",
