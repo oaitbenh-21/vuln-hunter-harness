@@ -26,7 +26,7 @@ export default function AssessmentDetailPage() {
   const [uiError, setUiError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  async function run(next: "start" | "cancel" | "rerun") {
+  async function run(next: "start" | "cancel" | "rerun" | "continue") {
     setUiError("");
     try {
       await action.mutateAsync({ id, action: next });
@@ -54,6 +54,7 @@ export default function AssessmentDetailPage() {
   if (!assessment) return <ErrorState message="Assessment not found." />;
 
   const running = assessment.status === "running";
+  const awaiting = assessment.status === "awaiting_approval";
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,7 +64,16 @@ export default function AssessmentDetailPage() {
         actions={
           <>
             <AssessmentStatusBadge status={assessment.status} />
-            {running ? (
+            {awaiting ? (
+              <>
+                <button type="button" className="btn btn-primary" onClick={() => void run("continue")} disabled={action.isPending}>
+                  {action.isPending ? "Continuing…" : "Continue run"}
+                </button>
+                <button type="button" className="btn btn-danger" onClick={() => void run("cancel")} disabled={action.isPending}>
+                  Cancel run
+                </button>
+              </>
+            ) : running ? (
               <button type="button" className="btn btn-danger" onClick={() => void run("cancel")} disabled={action.isPending}>
                 Cancel run
               </button>
@@ -83,6 +93,7 @@ export default function AssessmentDetailPage() {
         <Panel title="Run">
           <p className="mb-3 text-xs text-muted">
             LLM runtime: headless Claude Code via <span className="font-mono">./claude.sh</span>
+            {" · "}{assessment.runMode === "manual" ? "manual approval" : "auto"}
           </p>
           {assessment.objective ? (
             <p className="mb-3 rounded-[var(--radius-sm)] border border-border p-3 text-sm text-muted">

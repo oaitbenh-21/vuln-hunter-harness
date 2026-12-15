@@ -46,6 +46,7 @@ class Finding:
     parameter: str = ""
     description: str = ""
     impact: str = ""
+    observed_impact: str = ""
     preconditions: str = ""
     remediation: str = ""
     references: list[str] = field(default_factory=list)

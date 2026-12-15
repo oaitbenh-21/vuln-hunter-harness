@@ -113,6 +113,19 @@ class AuthorizationGating(unittest.TestCase):
         self.assertTrue(s.check("https://example.com/").allowed)
 
 
+class PortRestriction(unittest.TestCase):
+    def test_host_port_pattern_matches_explicit_port_only(self):
+        s = scope(in_scope=["example.com:8443"])
+        self.assertTrue(s.check("https://example.com:8443/").allowed)
+        self.assertFalse(s.check("https://example.com:443/").allowed)
+        self.assertFalse(s.check("https://example.com/").allowed)
+
+    def test_url_pattern_restricts_port(self):
+        s = scope(in_scope=["http://localhost:8081/*"])
+        self.assertTrue(s.check("http://localhost:8081/x").allowed)
+        self.assertFalse(s.check("http://localhost:8082/x").allowed)
+
+
 class PrivateHostBlocking(unittest.TestCase):
     def test_private_host_blocked_unless_scoped(self):
         s = scope(in_scope=["example.com"], authorized=True)
@@ -122,6 +135,50 @@ class PrivateHostBlocking(unittest.TestCase):
     def test_private_host_allowed_when_explicitly_scoped(self):
         s = scope(in_scope=["127.0.0.1"], authorized=True)
         self.assertTrue(s.check("http://127.0.0.1/").allowed)
+
+
+class Ipv6HostBlocking(unittest.TestCase):
+    def test_ipv6_loopback_blocked_unless_scoped(self):
+        s = scope(in_scope=["example.com"], authorized=True)
+        self.assertFalse(s.check("http://[::1]/").allowed)
+
+    def test_ipv6_private_blocked_unless_scoped(self):
+        s = scope(in_scope=["example.com"], authorized=True)
+        self.assertFalse(s.check("http://[fd00::1]/").allowed)
+
+    def test_ipv6_link_local_blocked_unless_scoped(self):
+        s = scope(in_scope=["example.com"], authorized=True)
+        self.assertFalse(s.check("http://[fe80::1]/").allowed)
+
+    def test_ipv4_mapped_ipv6_loopback_blocked(self):
+        s = scope(in_scope=["example.com"], authorized=True)
+        self.assertFalse(s.check("http://[::ffff:127.0.0.1]/").allowed)
+
+    def test_ipv4_mapped_ipv6_private_blocked(self):
+        s = scope(in_scope=["example.com"], authorized=True)
+        self.assertFalse(s.check("http://[::ffff:192.168.1.1]/").allowed)
+
+    def test_ipv6_explicitly_scoped_allowed(self):
+        s = scope(in_scope=["::1"], authorized=True)
+        self.assertTrue(s.check("http://[::1]/").allowed)
+
+
+class PrivateHostDetection(unittest.TestCase):
+    def test_ipv4_mapped_loopback_is_private(self):
+        from vulnhunter.utils import is_private_host
+
+        self.assertTrue(is_private_host("::ffff:127.0.0.1"))
+
+    def test_ipv4_mapped_rfc1918_is_private(self):
+        from vulnhunter.utils import is_private_host
+
+        self.assertTrue(is_private_host("::ffff:10.0.0.1"))
+
+    def test_unspecified_and_multicast_are_private(self):
+        from vulnhunter.utils import is_private_host
+
+        self.assertTrue(is_private_host("0.0.0.0"))
+        self.assertTrue(is_private_host("224.0.0.1"))
 
 
 class HtmlCommentStripping(unittest.TestCase):

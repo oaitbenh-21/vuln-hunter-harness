@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAssessmentAction, useAgents, useCreateAssessment, useOverview, usePrograms } from "@/hooks/use-api";
+import { useAssessmentAction, useAgents, useCreateAssessment, useOverview, usePrograms, useStrategies } from "@/hooks/use-api";
 import { ApiClientError } from "@/lib/client/api";
 import { Boxes, Crosshair, ShieldAlert, ClipboardCheck, Plus, RefreshCw } from 'lucide-react';
 import {
   AssessmentStatusBadge,
+  AgentTaskList,
   EmptyState,
   ErrorState,
   Field,
@@ -24,6 +25,7 @@ export default function OverviewPage() {
   const { data, error, isLoading, isFetching, refetch } = useOverview();
   const programs = usePrograms();
   const agentData = useAgents();
+  const strategy = useStrategies();
   const createAssessment = useCreateAssessment();
   const assessmentAction = useAssessmentAction();
   const router = useRouter();
@@ -31,6 +33,7 @@ export default function OverviewPage() {
   const [llmAgent, setLlmAgent] = useState("pentest");
   const [llmObjective, setLlmObjective] = useState("");
   const [llmConfirm, setLlmConfirm] = useState(false);
+  const [llmManual, setLlmManual] = useState(false);
   const [llmError, setLlmError] = useState("");
 
   const severity = data?.severity;
@@ -50,6 +53,7 @@ export default function OverviewPage() {
         objective: objective || `Run the ${llmAgent} agent within the authorized scope of ${llmProgram}.`,
         agents: [llmAgent],
         mode: "standard",
+        runMode: llmManual ? "manual" : "auto",
         confirmAuthorization: true,
       });
       await assessmentAction.mutateAsync({ id: assessment.id, action: "start" });
@@ -129,6 +133,15 @@ export default function OverviewPage() {
                     placeholder="Assess the authorized surface and record verified findings"
                   />
                 </Field>
+                <label className="flex items-start gap-2 text-sm text-muted md:col-span-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                    checked={llmManual}
+                    onChange={(e) => setLlmManual(e.target.checked)}
+                  />
+                  <span>Manual mode — pause before each agent and ask me to continue.</span>
+                </label>
                 <label className="flex items-start gap-2 text-sm text-muted md:col-span-3">
                   <input
                     type="checkbox"
@@ -244,14 +257,17 @@ export default function OverviewPage() {
             {!data.agentStatus.length && <p className="text-sm text-muted">No agents available.</p>}
             <ul className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
               {data.agentStatus.map((agent) => (
-                <li key={agent.name} className="flex items-center justify-between gap-3 border-b border-border py-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-sm">{agent.name}</p>
-                    <p className="truncate text-xs text-dim">
-                      {agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : "No plan tasks"}, {agent.findings} findings
-                    </p>
+                <li key={agent.name} className="border-b border-border py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-sm">{agent.name}</p>
+                      <p className="truncate text-xs text-dim">
+                        {agent.tasksTotal ? `${agent.tasksDone}/${agent.tasksTotal} tasks` : "No plan tasks"}, {agent.findings} findings
+                      </p>
+                    </div>
+                    <span className="text-xs text-muted">{agent.status}</span>
                   </div>
-                  <span className="text-xs text-muted">{agent.status}</span>
+                  <AgentTaskList tasks={agent.tasks} compact />
                 </li>
               ))}
             </ul>
@@ -288,6 +304,36 @@ export default function OverviewPage() {
                 </table>
               </div>
             )}
+          </Panel>
+
+          <Panel title="Testing strategy" action={<Link className="link text-xs" href="/assessments">Run agents</Link>}>
+            {(() => {
+              const tests = (strategy.data?.strategies ?? [])
+                .flatMap((s) => s.tests.map((t) => ({ ...t, target: s.target })))
+                .sort((a, b) => b.priority - a.priority);
+              if (tests.length === 0) {
+                return <EmptyState title="No testing plan yet" description="Run `python3 scripts/vh strategy generate` to produce a hypothesis-driven plan." />;
+              }
+              return (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs text-muted">{tests.length} proposed tests · hypothesis-driven, prioritized by impact and evidence.</p>
+                  <ul className="flex flex-col gap-2">
+                    {tests.slice(0, 8).map((t) => (
+                      <li key={`${t.target}-${t.id}`} className="border-b border-border pb-2 last:border-0 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm">
+                            <span className="font-mono text-xs text-dim">[{t.priority}]</span> {t.category}
+                          </p>
+                          {t.requires_approval ? <Badge tone="warn">approval</Badge> : <Badge tone="ok">authorized</Badge>}
+                        </div>
+                        <p className="truncate font-mono text-xs text-muted" title={t.endpoint}>{t.endpoint}</p>
+                        <p className="truncate text-xs text-dim" title={t.hypothesis}>{t.hypothesis}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
           </Panel>
         </>
       ) : null}

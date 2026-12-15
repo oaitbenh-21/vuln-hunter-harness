@@ -18,6 +18,7 @@ import type {
 import type { ReportFile } from "@/lib/engine/reports";
 import type { CommandInfo } from "@/lib/engine/agents";
 import type { EngineStatus } from "@/lib/engine/status";
+import type { StrategyTarget } from "@/lib/engine/strategy";
 
 export function useOverview() {
   return useQuery({
@@ -179,7 +180,7 @@ export function useInvalidate(keys: string[]) {
 export function useAssessmentAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "start" | "cancel" | "rerun" }) =>
+    mutationFn: ({ id, action }: { id: string; action: "start" | "cancel" | "rerun" | "continue" }) =>
       apiMutate<{ assessment: Assessment }>(`/api/assessments/${id}/action`, "POST", { action }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["assessments"] });
@@ -210,5 +211,15 @@ export function useUpdateFinding(target: string, id: string) {
       void qc.invalidateQueries({ queryKey: ["finding", target, id] });
       void qc.invalidateQueries({ queryKey: ["overview"] });
     },
+  });
+}
+
+export function useStrategies(target?: string) {
+  return useQuery({
+    queryKey: ["strategy", target ?? "all"],
+    queryFn: () =>
+      apiGet<{ strategies: StrategyTarget[] }>(
+        `/api/strategy${target ? `?target=${encodeURIComponent(target)}` : ""}`,
+      ),
   });
 }

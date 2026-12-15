@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .config import Workspace
 from .models import Asset, Finding, PlanTask
@@ -15,7 +16,15 @@ from .utils import ensure_dir, read_text, safe_filename, utc_now, write_text
 class Store:
     def __init__(self, workspace: Workspace) -> None:
         self.ws = workspace.ensure()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Serialize a load→mutate→save cycle so concurrent writers cannot lose an
+        update. Reads of multiple files inside this block form one consistent
+        snapshot (the basis for consistent dashboard projections)."""
+        with self._lock:
+            yield
 
     # -- generic -----------------------------------------------------------
     def _read_json(self, path: Path, default: Any) -> Any:
@@ -71,9 +80,10 @@ class Store:
         return self.assets_path
 
     def upsert_assets(self, new_assets: list[Asset]) -> list[Asset]:
-        merged = self.load_assets() + new_assets
-        self.save_assets(merged)
-        return self.load_assets()
+        with self.transaction():
+            merged = self.load_assets() + new_assets
+            self.save_assets(merged)
+            return self.load_assets()
 
     # -- findings ----------------------------------------------------------
     @property
@@ -103,19 +113,21 @@ class Store:
         return self.findings_path
 
     def add_findings(self, findings: list[Finding]) -> list[Finding]:
-        merged = self.load_findings() + findings
-        self.save_findings(merged)
-        return self.load_findings()
+        with self.transaction():
+            merged = self.load_findings() + findings
+            self.save_findings(merged)
+            return self.load_findings()
 
     def upsert_finding(self, finding: Finding) -> Finding:
-        findings = {f.id: f for f in self.load_findings()}
-        existing = findings.get(finding.id)
-        if existing:
-            finding.created_at = existing.created_at
-            finding.evidence = existing.evidence + finding.evidence
-        findings[finding.id] = finding
-        self.save_findings(list(findings.values()))
-        return finding
+        with self.transaction():
+            findings = {f.id: f for f in self.load_findings()}
+            existing = findings.get(finding.id)
+            if existing:
+                finding.created_at = existing.created_at
+                finding.evidence = existing.evidence + finding.evidence
+            findings[finding.id] = finding
+            self.save_findings(list(findings.values()))
+            return finding
 
     def get_finding(self, finding_id: str) -> Finding | None:
         for f in self.load_findings():
@@ -130,7 +142,21 @@ class Store:
         ensure_dir(d)
         path = d / safe_filename(name)
         write_text(path, content)
+        self._append_evidence(finding_id, name, len(content))
         return path
+
+    def _append_evidence(self, finding_id: str, name: str, size: int) -> None:
+        """Append-only, ordered evidence manifest — durable and never overwritten."""
+        with self.transaction():
+            manifest = self.ws.evidence_dir / "evidence.jsonl"
+            ensure_dir(manifest.parent)
+            with open(manifest, "a", encoding="utf-8") as fh:
+                fh.write(
+                    json.dumps(
+                        {"finding_id": finding_id, "name": name, "size": size, "captured_at": utc_now()}
+                    )
+                    + "\n"
+                )
 
     # -- plan / state ------------------------------------------------------
     @property
@@ -163,8 +189,42 @@ class Store:
         return self.state_path
 
     def mark_module(self, module: str, status: str, **extra: Any) -> dict[str, Any]:
-        state = self.load_state()
-        state.setdefault("modules", {})[module] = {"status": status, "updated_at": utc_now(), **extra}
-        state["findings"] = len(self.load_findings())
-        self.save_state(state)
-        return state
+        with self.transaction():
+            state = self.load_state()
+            state.setdefault("modules", {})[module] = {"status": status, "updated_at": utc_now(), **extra}
+            state["findings"] = len(self.load_findings())
+            self.save_state(state)
+            return state
+
+    def snapshot(self) -> dict[str, Any]:
+        """One consistent projection of the canonical per-target state, read under a
+        single lock so the counts cannot disagree with each other. The dashboard
+        should project from this (or from `vh status`, which returns it) rather than
+        reading plan.json / findings.json / assets.json independently."""
+        with self.transaction():
+            tasks = self.load_plan()
+            findings = self.load_findings()
+            assets = self.load_assets()
+            state = self.load_state()
+
+        by_status: dict[str, int] = {}
+        for t in tasks:
+            by_status[t.status] = by_status.get(t.status, 0) + 1
+        by_severity: dict[str, int] = {}
+        for f in findings:
+            by_severity[f.severity] = by_severity.get(f.severity, 0) + 1
+
+        return {
+            "target": self.ws.target,
+            "tasks": len(tasks),
+            "tasks_by_status": by_status,
+            "findings": len(findings),
+            "findings_by_severity": by_severity,
+            "assets": len(assets),
+            "live_assets": len([a for a in assets if a.status and a.status < 500]),
+            "modules": state.get("modules", {}),
+            "next_task": next(
+                (t.to_dict() for t in tasks if t.status in ("pending", "in_progress")), None
+            ),
+            "updated_at": utc_now(),
+        }

@@ -356,6 +356,15 @@ def _target_parts(target: str) -> tuple[str, str]:
     return strip_port(host), target
 
 
+def _url_port(url: str) -> int | None:
+    if not url or "://" not in url:
+        return None
+    try:
+        return urlparse(url).port
+    except ValueError:
+        return None
+
+
 def _pattern_matches(pattern: str, host: str, url: str) -> bool:
     p = (pattern or "").strip().lower()
     if not p:
@@ -384,6 +393,13 @@ def _pattern_matches(pattern: str, host: str, url: str) -> bool:
         return h == p
     except ValueError:
         pass
+
+    # bare host:port pattern (e.g. `example.com:8443`): only the explicit port matches
+    if ":" in p and not p.startswith(("http://", "https://", "[")):
+        ph, _, pp = p.rpartition(":")
+        if ph and pp.isdigit():
+            port = _url_port(url)
+            return h == ph and port == int(pp)
 
     # wildcard subdomain: `*.example.com` matches subdomains only, not the apex
     if p.startswith("*."):

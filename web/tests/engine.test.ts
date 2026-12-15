@@ -7,6 +7,7 @@ import { buildArgs, EngineError, parseJsonOutput, runEngine } from "../lib/engin
 import {
   AgentRunnerError,
   CLAUDE_ALLOWED_TOOLS,
+  CLAUDE_DISALLOWED_TOOLS,
   buildClaudeArgs,
   listKnownAgents,
   validateAgentName,
@@ -99,6 +100,16 @@ test("buildClaudeArgs launches claude.sh headlessly with an allowlisted tool set
   assert.equal(args[args.indexOf("--allowedTools") + 1], CLAUDE_ALLOWED_TOOLS);
   assert.ok(CLAUDE_ALLOWED_TOOLS.includes("Bash(python3 scripts/vh:*)"));
   assert.ok(!CLAUDE_ALLOWED_TOOLS.includes("Bash(curl"));
+  // Engine immutability: agents may write only under results/ and never touch the
+  // engine, scope, config, or agent contracts.
+  assert.equal(args[args.indexOf("--disallowedTools") + 1], CLAUDE_DISALLOWED_TOOLS);
+  assert.ok(CLAUDE_ALLOWED_TOOLS.includes("Write(results/**)"));
+  assert.ok(CLAUDE_ALLOWED_TOOLS.includes("Edit(results/**)"));
+  assert.ok(!CLAUDE_ALLOWED_TOOLS.split(",").includes("Write"));
+  assert.ok(!CLAUDE_ALLOWED_TOOLS.split(",").includes("Edit"));
+  assert.ok(CLAUDE_DISALLOWED_TOOLS.includes("Write(scripts/**)"));
+  assert.ok(CLAUDE_DISALLOWED_TOOLS.includes("Edit(programs/**)"));
+  assert.ok(CLAUDE_DISALLOWED_TOOLS.includes("Edit(config/**)"));
   assert.equal(args[args.length - 1], "Check the graph");
   assert.throws(() => buildClaudeArgs("worker", "   "), AgentRunnerError);
 });

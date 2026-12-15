@@ -11,7 +11,20 @@ const execFileAsync = promisify(execFile);
 export const CLAUDE_SH = path.join(ROOT, "claude.sh");
 export const DEFAULT_LLM_TIMEOUT_MS = Number(process.env.VULNHUNTER_LLM_TIMEOUT_MS || 900_000);
 export const CLAUDE_ALLOWED_TOOLS =
-  "Read,Glob,Grep,Write,Edit,TodoWrite,Bash(python3 scripts/vh:*)";
+  "Read,Glob,Grep,Write(results/**),Edit(results/**),TodoWrite,Bash(python3 scripts/vh:*)";
+
+// Filesystem paths an agent must never modify. The authorization guard lives in
+// scripts/ and programs/, and the runtime config/launcher in config/ + claude.sh:
+// if an agent could rewrite any of these it could silently turn the guard off, so
+// they are denied explicitly on top of the results/**-only Write/Edit allow-list.
+export const CLAUDE_DISALLOWED_TOOLS = [
+  "Write(scripts/**)", "Write(programs/**)", "Write(config/**)", "Write(web/**)",
+  "Write(agents/**)", "Write(.claude/**)", "Write(claude.sh)", "Write(Makefile)",
+  "Write(package.json)",
+  "Edit(scripts/**)", "Edit(programs/**)", "Edit(config/**)", "Edit(web/**)",
+  "Edit(agents/**)", "Edit(.claude/**)", "Edit(claude.sh)", "Edit(Makefile)",
+  "Edit(package.json)",
+].join(",");
 
 export class AgentRunnerError extends Error {
   constructor(message: string) {
@@ -64,6 +77,8 @@ export function buildClaudeArgs(agent: string, prompt: string): string[] {
     "none",
     "--allowedTools",
     CLAUDE_ALLOWED_TOOLS,
+    "--disallowedTools",
+    CLAUDE_DISALLOWED_TOOLS,
     "--setting-sources",
     "project",
     prompt,

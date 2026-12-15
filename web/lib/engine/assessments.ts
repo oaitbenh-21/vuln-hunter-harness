@@ -13,11 +13,18 @@ interface AssessmentStore {
 }
 
 const running = new Map<string, { cancelled: boolean; controller: AbortController }>();
+const continueGates = new Map<string, () => void>();
+
+function waitForContinue(id: string): Promise<void> {
+  return new Promise((resolve) => {
+    continueGates.set(id, resolve);
+  });
+}
 
 const MODE_AGENTS: Record<Assessment["mode"], string[]> = {
   passive: ["goals", "planner", "worker"],
-  standard: ["goals", "planner", "worker", "retester"],
-  deep: ["goals", "planner", "worker", "pentest", "retester", "reporter"],
+  standard: ["goals", "planner", "worker", "retester", "validator"],
+  deep: ["goals", "planner", "worker", "pentest", "retester", "validator", "reporter"],
 };
 
 async function load(): Promise<AssessmentStore> {
@@ -27,6 +34,21 @@ async function load(): Promise<AssessmentStore> {
 
 async function save(store: AssessmentStore): Promise<void> {
   await writeJsonAtomic(WEB_ASSESSMENTS, store);
+}
+
+// Serialize store mutations. Every mutating operation is a load → mutate → save
+// cycle over a single JSON file; without a lock, concurrent assessments (each with
+// its own `patch` loop) race, and a stale read written back silently drops
+// assessments that were created or updated in between. See "others removed" bug.
+let storeMutation: Promise<unknown> = Promise.resolve();
+
+function mutateStore<T>(fn: () => Promise<T>): Promise<T> {
+  const result = storeMutation.then(fn, fn);
+  storeMutation = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }
 
 export async function listAssessments(): Promise<Assessment[]> {
@@ -39,68 +61,75 @@ export async function getAssessment(id: string): Promise<Assessment | null> {
   return store.assessments.find((a) => a.id === id) ?? null;
 }
 
-export async function createAssessment(input: AssessmentCreateInput): Promise<Assessment> {
-  const store = await load();
-  const now = new Date().toISOString();
-  const agents = input.agents?.length ? input.agents : MODE_AGENTS[input.mode];
-  const validatedAgents: string[] = [];
-  for (const agent of agents) {
-    try {
-      validatedAgents.push(await assertKnownAgent(agent));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Invalid agent";
-      throw new AgentRunnerError(message);
+export function createAssessment(input: AssessmentCreateInput): Promise<Assessment> {
+  return mutateStore(async () => {
+    const store = await load();
+    const now = new Date().toISOString();
+    const agents = input.agents?.length ? input.agents : MODE_AGENTS[input.mode];
+    const validatedAgents: string[] = [];
+    for (const agent of agents) {
+      try {
+        validatedAgents.push(await assertKnownAgent(agent));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Invalid agent";
+        throw new AgentRunnerError(message);
+      }
     }
-  }
-  const target = input.program;
-  const objective = input.objective?.trim() || `Run a ${input.mode} authorized assessment of ${input.program}.`;
-  const assessment: Assessment = {
-    id: randomUUID(),
-    program: input.program,
-    target,
-    name: input.name,
-    objective,
-    agents: validatedAgents,
-    mode: input.mode,
-    status: "draft",
-    createdAt: now,
-    startedAt: null,
-    finishedAt: null,
-    command: `./claude.sh --print --agent ${validatedAgents[0]}`,
-    exitCode: null,
-    summary: "Assessment created. LLM agents not started.",
-    output: "",
-  };
-  store.assessments.push(assessment);
-  await save(store);
-  await recordActivity({
-    actor: "operator",
-    action: "assessment.create",
-    target,
-    assessmentId: assessment.id,
-    result: "ok",
-    metadata: { mode: input.mode, agents: validatedAgents, runtime: "claude.sh" },
+    const target = input.program;
+    const objective = input.objective?.trim() || `Run a ${input.mode} authorized assessment of ${input.program}.`;
+    const assessment: Assessment = {
+      id: randomUUID(),
+      program: input.program,
+      target,
+      name: input.name,
+      objective,
+      agents: validatedAgents,
+      mode: input.mode,
+      runMode: input.runMode ?? "auto",
+      status: "draft",
+      createdAt: now,
+      startedAt: null,
+      finishedAt: null,
+      command: `./claude.sh --print --agent ${validatedAgents[0]}`,
+      exitCode: null,
+      summary: "Assessment created. LLM agents not started.",
+      output: "",
+    };
+    store.assessments.push(assessment);
+    await save(store);
+    await recordActivity({
+      actor: "operator",
+      action: "assessment.create",
+      target,
+      assessmentId: assessment.id,
+      result: "ok",
+      metadata: { mode: input.mode, agents: validatedAgents, runtime: "claude.sh" },
+    });
+    return assessment;
   });
-  return assessment;
 }
 
-async function patch(id: string, update: Partial<Assessment>): Promise<Assessment> {
-  const store = await load();
-  const idx = store.assessments.findIndex((a) => a.id === id);
-  if (idx === -1) throw new Error("Assessment not found");
-  const next = { ...store.assessments[idx]!, ...update };
-  store.assessments[idx] = next;
-  await save(store);
-  return next;
+function patch(id: string, update: Partial<Assessment>): Promise<Assessment> {
+  return mutateStore(async () => {
+    const store = await load();
+    const idx = store.assessments.findIndex((a) => a.id === id);
+    if (idx === -1) throw new Error("Assessment not found");
+    const next = { ...store.assessments[idx]!, ...update };
+    store.assessments[idx] = next;
+    await save(store);
+    return next;
+  });
 }
 
 export async function deleteAssessment(id: string): Promise<void> {
-  const store = await load();
-  const assessment = store.assessments.find((a) => a.id === id);
-  if (!assessment) throw new Error("Assessment not found");
-  if (assessment.status === "running") throw new Error("Cannot delete a running assessment");
-  store.assessments = store.assessments.filter((a) => a.id !== id);
-  await save(store);
+  await mutateStore(async () => {
+    const store = await load();
+    const assessment = store.assessments.find((a) => a.id === id);
+    if (!assessment) throw new Error("Assessment not found");
+    if (assessment.status === "running" || assessment.status === "awaiting_approval") throw new Error("Cannot delete a running assessment");
+    store.assessments = store.assessments.filter((a) => a.id !== id);
+    await save(store);
+  });
 }
 
 function buildAgentPrompt(agent: string, assessment: Assessment, program: Program): string {
@@ -129,8 +158,12 @@ function buildAgentPrompt(agent: string, assessment: Assessment, program: Progra
     `- Never send a raw curl/HTTP request. Use the guarded engine: python3 scripts/vh <scope|http|recon|dirs|misconfig|graphql|api|findings|validate|report> --program ${program.slug} ...`,
     `- Use the ARTEX graph tools through the CLI: python3 scripts/vh artex <tool> --program ${program.slug} --agent ${agent} --args '<json>'`,
     `- Start with: python3 scripts/vh artex task_brief --program ${program.slug} --json`,
+    `- If programs/${program.slug}/challenges.md exists, read it for the endpoint → technique map; injection payloads are under wordlists/payloads/.`,
     "- Confirmed findings are candidates only; never mark a finding validated yourself.",
     "- Redact secrets, cookies, tokens and personal data from recorded evidence and output.",
+    "- You run non-interactively (headless `--print`): you cannot ask the operator questions or wait for a reply mid-run.",
+    "- If you hit a decision you cannot make within scope, record it in your final summary as a question/blocker and continue with your best in-scope judgment — do not stall or end your turn just to ask.",
+    "- Only the allowlisted tools are available (Read, Glob, Grep, Write, Edit, TodoWrite, Bash `python3 scripts/vh:*`); any other tool or Bash command is auto-denied without consulting anyone.",
     `- Follow your canonical contract in agents/${agent}.md and your wrapper in .claude/agents/${agent}.md.`,
     "",
     "Return a concise summary of what you did, which facts/findings you recorded, and any blockers.",
@@ -140,7 +173,7 @@ function buildAgentPrompt(agent: string, assessment: Assessment, program: Progra
 export async function startAssessment(id: string, actor: string): Promise<Assessment> {
   const assessment = await getAssessment(id);
   if (!assessment) throw new Error("Assessment not found");
-  if (assessment.status === "running") throw new Error("Assessment is already running");
+  if (assessment.status === "running" || assessment.status === "awaiting_approval") throw new Error("Assessment is already running");
   if (running.has(id)) throw new Error("Assessment is already running");
 
   const program = await getProgram(assessment.program);
@@ -206,6 +239,21 @@ async function execute(
 
   for (const agent of assessment.agents) {
     if (state.cancelled || state.controller.signal.aborted) break;
+
+    if (assessment.runMode === "manual") {
+      lines.push(`[await] Ready to run "${agent}" — operator approval required.`);
+      const gate = waitForContinue(id);
+      await patch(id, {
+        status: "awaiting_approval",
+        summary: lines.join("\n"),
+        command: `./claude.sh --print --agent ${agent}`,
+      });
+      await gate;
+      if (state.cancelled || state.controller.signal.aborted) break;
+      lines.push(`[approved] ${agent}: operator continued.`);
+      await patch(id, { status: "running", summary: lines.join("\n") });
+    }
+
     const label = `${agent} agent`;
     lines.push(`[run] ${agent}: ${label}`);
     await patch(id, {
@@ -284,11 +332,16 @@ export async function cancelAssessment(id: string, actor = "operator"): Promise<
   const note = state
     ? "[cancelled] Cancel requested by operator; stopping the current LLM agent step."
     : "[cancelled] Stale running record cleared by operator; no live process remained.";
-  if (!state && assessment.status !== "running") return assessment;
+  if (!state && assessment.status !== "running" && assessment.status !== "awaiting_approval") return assessment;
 
   if (state) {
     state.cancelled = true;
     state.controller.abort();
+    const resolve = continueGates.get(id);
+    if (resolve) {
+      continueGates.delete(id);
+      resolve();
+    }
   }
 
   const updated = await patch(id, {
@@ -306,6 +359,16 @@ export async function cancelAssessment(id: string, actor = "operator"): Promise<
     metadata: { program: assessment.program },
   });
   return updated;
+}
+
+export async function continueAssessment(id: string): Promise<Assessment> {
+  const resolve = continueGates.get(id);
+  if (!resolve) throw new Error("Assessment is not waiting for approval");
+  continueGates.delete(id);
+  resolve();
+  const assessment = await getAssessment(id);
+  if (!assessment) throw new Error("Assessment not found");
+  return assessment;
 }
 
 export function isRunning(id: string): boolean {

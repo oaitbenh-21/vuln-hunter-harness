@@ -4,14 +4,14 @@
   "authorized": true,
   "authorization_reference": "",
   "in_scope": [
-    "http://localhost:3001/",
-    "http://localhost:3001/*"
+    "http://localhost:8081/",
+    "http://localhost:8081/*"
   ],
   "out_of_scope": [],
   "rules": [],
   "forbidden_actions": [],
   "rps": 100,
   "concurrency": 10,
-  "max_requests_per_minute": 10000,
+  "max_requests_per_minute": 500,
   "notes": "Managed by VulnHunter Web. scope.json is authoritative for the engine."
 }

@@ -29,6 +29,7 @@ from .models import Evidence, Finding
 from .scope import Scope
 from .storage import Store
 from .utils import ensure_dir, redact_secrets, utc_now, url_host, write_text
+from .validation import DECISIONS, _status_for
 
 
 SEVERITIES = ("critical", "high", "medium", "low", "informational")
@@ -58,6 +59,8 @@ GRAPH_KEYS = (
     "credentials",
     "constraints",
     "retests",
+    "test_plan",
+    "validations",
 )
 
 
@@ -285,6 +288,9 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
     "list_task_credentials": {"kind": "read", "summary": "List saved test credentials metadata (secrets omitted)."},
     "get_finding_retest_context": {"kind": "read", "summary": "Read a finding plus prior retests for a retest session."},
     "record_finding_retest_result": {"kind": "write", "summary": "Record a retest verdict: reproduced, fixed, or inconclusive."},
+    "get_finding_validation_context": {"kind": "read", "summary": "Read a finding plus scope/eligibility and prior validations for independent review."},
+    "record_validation": {"kind": "write", "summary": "Record an independent validation decision (confirmed/needs_more_evidence/false_positive/duplicate/out_of_scope/ineligible) with reasoning and evidence refs."},
+    "list_validations": {"kind": "read", "summary": "List recorded validation decisions."},
 }
 
 
@@ -1390,6 +1396,80 @@ class ArtexTools:
             return {"id": node_id, "retest": entry, "finding_id": finding.id}
 
         return self.graph.mutate(apply)
+
+    # -- independent validation -------------------------------------------
+    def op_get_finding_validation_context(self, args: dict[str, Any]) -> dict[str, Any]:
+        finding_id = str(args.get("finding_id") or "").strip()
+        finding = self.store.get_finding(finding_id) if finding_id else None
+        if not finding:
+            raise ArtexToolError(f"finding not found: {finding_id or '(missing)'}")
+        graph = self.graph.load()
+        validations = [v for v in graph.get("validations", []) if str(v.get("finding_id")) == finding.id]
+        all_findings = self.store.load_findings()
+        dupes = [
+            f.id
+            for f in all_findings
+            if f.id != finding.id
+            and f.endpoint == finding.endpoint
+            and (f.category or "").lower() == (finding.category or "").lower()
+        ]
+        scope_check = self.scope.check(finding.endpoint or finding.asset)
+        return {
+            "finding": finding.to_dict(),
+            "scope": {"allowed": scope_check.allowed, "reason": scope_check.reason},
+            "prior_validations": validations,
+            "duplicate_candidates": dupes,
+        }
+
+    def op_record_validation(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._require_authorized()
+        finding_id = str(args.get("finding_id") or "").strip()
+        decision = str(args.get("decision") or "").strip().lower()
+        reasoning = str(args.get("reasoning") or "").strip()
+        evidence_refs = _as_list(args.get("evidence_refs"))
+        checks = _as_list(args.get("checks"))
+        if not finding_id:
+            raise ArtexToolError("finding_id is required")
+        if decision not in DECISIONS:
+            raise ArtexToolError(f"decision must be one of {', '.join(DECISIONS)}")
+        if not reasoning:
+            raise ArtexToolError("reasoning is required")
+        finding = self.store.get_finding(finding_id)
+        if not finding:
+            raise ArtexToolError(f"finding not found: {finding_id}")
+
+        def apply(graph: dict[str, Any]) -> dict[str, Any]:
+            node_id = self.graph.new_id(graph)
+            entry = {
+                "id": node_id,
+                "finding_id": finding.id,
+                "decision": decision,
+                "reasoning": _redact(reasoning),
+                "evidence_refs": [_redact(r) for r in evidence_refs],
+                "checks": checks,
+                "agent": self.agent,
+                "created_at": utc_now(),
+            }
+            graph["validations"].append(entry)
+            return {"id": node_id, "validation": entry, "finding_id": finding.id}
+
+        result = self.graph.mutate(apply)
+        finding.validation = {
+            "decision": decision,
+            "reasoning": _redact(reasoning),
+            "evidence_refs": [_redact(r) for r in evidence_refs],
+            "agent": self.agent,
+        }
+        finding.status = _status_for(decision)
+        finding.touch()
+        self.store.upsert_finding(finding)
+        return result
+
+    def op_list_validations(self, args: dict[str, Any]) -> dict[str, Any]:
+        graph = self.graph.load()
+        vals = graph.get("validations", [])
+        limit = _clamp_limit(args.get("limit"), 50, 200)
+        return {"validations": vals[-limit:]}
 
 
 def call_tool(

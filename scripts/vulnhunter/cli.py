@@ -13,7 +13,10 @@ from .audit import AuditLog
 from .config import Workspace, load_config
 from .http_client import Response, client_from_config
 from .models import Asset, Finding
+from .artex import ArtexGraph
 from .planner import build_plan, render_plan, render_status, set_status, status_report
+from .policy import analyze_program, compliance_report, write_policy
+from .strategy import generate_strategy, render_strategy, write_test_plan
 from .report import render_finding, render_index, run as report_run, run_json
 from .scope import Scope, ScopeViolation
 from .storage import Store
@@ -161,6 +164,37 @@ def cmd_status(args: argparse.Namespace) -> int:
     write_text(ws.results_dir / "status.md", render)
     emit(args, status, render)
     return 0
+
+
+def cmd_policy(args: argparse.Namespace) -> int:
+    ws = make_workspace(args)
+    program_dir = resolve_program_dir(ws.root, ws.target, getattr(args, "program", None))
+    policy = analyze_program(program_dir)
+    out = ws.root / "results" / program_dir.name / "program-policy.json"
+    write_policy(policy, out)
+    report = compliance_report(policy)
+    if args.policy_action == "report":
+        emit(args, policy.to_dict(), report)
+        return 0
+    emit(args, policy.to_dict(), f"Wrote {out}\n\n{report}")
+    return 0 if policy.ready else 1
+
+
+def cmd_strategy(args: argparse.Namespace) -> int:
+    if getattr(args, "program", None) and not getattr(args, "target", None):
+        args.target = Path(args.program).name  # results land under the program slug
+    ws = make_workspace(args)
+    scope = load_scope(ws, args)
+    store = Store(ws)
+    program_dir = resolve_program_dir(ws.root, ws.target, getattr(args, "program", None))
+    policy = analyze_program(program_dir)
+    tests = generate_strategy(policy, scope, store.load_assets(), store.load_findings())
+    write_test_plan(ArtexGraph(ws), tests)
+    write_text(ws.results_dir / "strategy.json", json.dumps([t.to_dict() for t in tests], indent=2, ensure_ascii=False))
+    render = render_strategy(tests)
+    write_text(ws.results_dir / "strategy.md", render)
+    emit(args, [t.to_dict() for t in tests], render)
+    return 0 if tests else 1
 
 
 def cmd_recon(args: argparse.Namespace) -> int:
@@ -443,11 +477,15 @@ def cmd_findings(args: argparse.Namespace) -> int:
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    from .validate import apply as validate_apply
+    from .artex import ArtexTools
+    from .policy import analyze_program
+    from .validation import validate_finding
 
     ws = make_workspace(args)
     scope = load_scope(ws, args)
     store = Store(ws)
+    program_dir = resolve_program_dir(ws.root, ws.target, getattr(args, "program", None))
+    policy = analyze_program(program_dir)
     findings = store.load_findings()
     if args.all:
         targets = findings
@@ -459,15 +497,25 @@ def cmd_validate(args: argparse.Namespace) -> int:
     else:
         raise SystemExit("Pass a finding id or --all.")
 
+    tools = ArtexTools(ws, scope, store=store, agent="validator")
+    decisions: dict[str, int] = {}
     results = []
     for f in targets:
-        validate_apply(f, scope)
-        results.append(f)
-    store.save_findings(results)
-    decisions = {}
-    for f in results:
-        decisions[f.validation.get("decision", "unknown")] = decisions.get(f.validation.get("decision", "unknown"), 0) + 1
-    payload = {"results": [{"id": f.id, "title": f.title, "status": f.status, "validation": f.validation} for f in results]}
+        decision = validate_finding(f, scope, policy, findings, agent="validator")
+        tools.call(
+            "record_validation",
+            {
+                "finding_id": f.id,
+                "decision": decision.decision,
+                "reasoning": decision.reasoning,
+                "evidence_refs": decision.evidence_refs,
+                "checks": [c.to_dict() for c in decision.checks],
+            },
+        )
+        decisions[decision.decision] = decisions.get(decision.decision, 0) + 1
+        results.append({"id": f.id, "title": f.title, "decision": decision.decision, "confidence": decision.confidence})
+
+    payload = {"results": results, "decisions": decisions}
     human = f"Validated {len(results)} finding(s): {decisions}"
     emit(args, payload, human)
     return 0
@@ -605,6 +653,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     if args.json:
         print(run_json(store, args.finding or ""))
         return 0
+    program_dir = resolve_program_dir(ws.root, ws.target, getattr(args, "program", None))
+    policy = analyze_program(program_dir)
+    policy_refs = [f"{r.source}: {r.text}" for r in policy.rules if r.category in ("scope", "eligible_vulnerabilities", "exclusions", "rate_limits")]
     result = report_run(
         ws,
         store,
@@ -612,8 +663,9 @@ def cmd_report(args: argparse.Namespace) -> int:
         min_severity=args.min_severity,
         program=scope.program,
         platform=scope.platform,
+        policy_refs=policy_refs,
     )
-    human = f"Wrote {result['count']} report(s) to {ws.reports_dir}/ (index: {result['index']})"
+    human = f"Wrote {result['count']} report(s) to {ws.reports_dir}/ (skipped {result.get('skipped_unconfirmed', 0)} unconfirmed)"
     emit(args, result, human)
     return 0
 
@@ -656,6 +708,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("status", parents=[common], help="Show progress summary")
     sp.set_defaults(func=cmd_status)
+
+    sp = sub.add_parser("policy", parents=[common], help="Analyze program rules into a structured program-policy.json")
+    sp.add_argument("policy_action", choices=["analyze", "report"], default="analyze")
+    sp.set_defaults(func=cmd_policy)
+
+    sp = sub.add_parser("strategy", parents=[common], help="Generate a prioritized, hypothesis-driven testing plan")
+    sp.add_argument("strategy_action", choices=["generate"], default="generate")
+    sp.set_defaults(func=cmd_strategy)
 
     sp = sub.add_parser("recon", parents=[common], help="Passive-first recon and HTTP probing")
     sp.add_argument("--domain", action="append", help="Root domain to enumerate (repeatable)")

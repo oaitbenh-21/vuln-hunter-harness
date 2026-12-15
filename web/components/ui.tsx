@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Inbox, Loader2, ShieldCheck, ShieldX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { AgentTask } from "@/types";
 
 export function PageHeader({
   title,
@@ -127,6 +128,7 @@ export function FindingStatusBadge({ status }: { status: string }) {
 const ASSESSMENT_TONE: Record<string, Tone> = {
   draft: "neutral",
   running: "accent",
+  awaiting_approval: "warn",
   completed: "ok",
   failed: "danger",
   cancelled: "neutral",
@@ -136,8 +138,34 @@ export function AssessmentStatusBadge({ status }: { status: string }) {
   return (
     <Badge tone={ASSESSMENT_TONE[status] ?? "neutral"}>
       {status === "running" ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
-      {status}
+      {status.replace(/_/g, " ")}
     </Badge>
+  );
+}
+
+const TASK_MARK: Record<AgentTask["status"], { mark: string; cls: string }> = {
+  done: { mark: "✓", cls: "text-ok" },
+  skipped: { mark: "−", cls: "text-dim" },
+  in_progress: { mark: "▶", cls: "text-info" },
+  pending: { mark: "○", cls: "text-dim" },
+  blocked: { mark: "⛔", cls: "text-danger" },
+};
+
+export function AgentTaskList({ tasks, compact = false }: { tasks: AgentTask[]; compact?: boolean }) {
+  if (!tasks.length) return null;
+  return (
+    <ul className={compact ? "mt-2 flex flex-col gap-1" : "mt-3 flex flex-col gap-1.5"}>
+      {tasks.map((task) => {
+        const { mark, cls } = TASK_MARK[task.status] ?? TASK_MARK.pending;
+        const closed = task.status === "done" || task.status === "skipped";
+        return (
+          <li key={task.id} className="flex items-start gap-2 text-xs leading-snug" title={task.description}>
+            <span className={cn("mt-px w-3 shrink-0 text-center", cls)} aria-hidden>{mark}</span>
+            <span className={cn("min-w-0", closed ? "text-dim line-through" : "text-muted")}>{task.description}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

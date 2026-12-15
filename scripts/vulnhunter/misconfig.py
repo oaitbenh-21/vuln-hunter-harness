@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
+from .guard import guarded_open_connection
 from .http_client import HttpClient, Response
 from .models import Evidence, Finding
 from .utils import url_host
@@ -74,7 +75,7 @@ def analyze(
     findings.extend(_cookies(resp, headers, host))
     findings.extend(_server_disclosure(resp, headers, host))
     if check_tls and urlsplit(url).scheme == "https":
-        tls = check_tls_config(host)
+        tls = check_tls_config(host, scope=client.scope)
         if tls.get("finding"):
             findings.append(tls["finding"])
     return findings
@@ -268,24 +269,27 @@ def _server_disclosure(resp: Response, headers: dict[str, str], host: str) -> li
     return out
 
 
-def check_tls_config(host: str, port: int = 443) -> dict[str, Any]:
+def check_tls_config(host: str, port: int = 443, scope=None) -> dict[str, Any]:
     result: dict[str, Any] = {"host": host, "port": port, "ok": False}
+    if scope is None:
+        result["error"] = "scope guard unavailable (refusing unguarded connection)"
+        return result
     try:
         ctx = ssl.create_default_context()
-        with socket.create_connection((host, port), timeout=10) as sock:
-            with ctx.wrap_socket(sock, server_hostname=host) as tls:
-                cert = tls.getpeercert()
-                result.update(
-                    {
-                        "ok": True,
-                        "version": tls.version(),
-                        "cipher": tls.cipher()[0] if tls.cipher() else "",
-                        "subject": dict(x[0] for x in cert.get("subject", [])),
-                        "issuer": dict(x[0] for x in cert.get("issuer", [])),
-                        "not_after": cert.get("notAfter", ""),
-                        "subject_alt_names": [v for k, v in cert.get("subjectAltName", []) if k == "DNS"],
-                    }
-                )
+        sock = guarded_open_connection(scope, host, port, timeout=10)
+        with ctx.wrap_socket(sock, server_hostname=host) as tls:
+            cert = tls.getpeercert()
+            result.update(
+                {
+                    "ok": True,
+                    "version": tls.version(),
+                    "cipher": tls.cipher()[0] if tls.cipher() else "",
+                    "subject": dict(x[0] for x in cert.get("subject", [])),
+                    "issuer": dict(x[0] for x in cert.get("issuer", [])),
+                    "not_after": cert.get("notAfter", ""),
+                    "subject_alt_names": [v for k, v in cert.get("subjectAltName", []) if k == "DNS"],
+                }
+            )
     except Exception as exc:  # noqa: BLE001
         result["error"] = str(exc)
         return result

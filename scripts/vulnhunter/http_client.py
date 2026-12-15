@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import socket
 import ssl
@@ -13,9 +14,10 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .audit import AuditLog
+from .guard import GuardedConnectError, build_guarded_opener
 from .rate_limit import RateLimiter
 from .scope import Scope, ScopeViolation
-from .utils import human_duration, url_host
+from .utils import human_duration, is_private_host, strip_port, url_host
 
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -71,19 +73,10 @@ class Response:
         return f"{method.upper()} {urllib.parse.urlsplit(self.url).path or '/'} HTTP/1.1"
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
-        return None
-
-
-def _build_opener(verify_tls: bool) -> urllib.request.OpenerDirector:
-    handlers: list[urllib.request.BaseHandler] = [_NoRedirect()]
-    if not verify_tls:
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        handlers.append(urllib.request.HTTPSHandler(context=ctx))
-    return urllib.request.build_opener(*handlers)
+def _build_opener(scope: Scope, verify_tls: bool) -> urllib.request.OpenerDirector:
+    # Every connection is scope/egress-guarded and pinned to a validated address;
+    # proxies are disabled; redirects are never followed automatically.
+    return build_guarded_opener(scope, verify_tls)
 
 
 def _origin_key(url: str) -> str:
@@ -120,7 +113,7 @@ class HttpClient:
         self.allow_state_changing = allow_state_changing
         self.block_private_unless_scoped = block_private_unless_scoped
         self.limiter = RateLimiter(rps if rps is not None else scope.rps)
-        self._opener = _build_opener(verify_tls)
+        self._opener = _build_opener(scope, verify_tls)
 
     # -- public ------------------------------------------------------------
     def get(self, url: str, **kwargs: Any) -> Response:
@@ -189,8 +182,23 @@ class HttpClient:
                     redirect_chain=chain,
                 )
 
-            if not self.block_private_unless_scoped:
-                pass  # scope.check already handles private hosts
+            egress_block = self._egress_guard(current_url)
+            if egress_block:
+                self.audit.request(
+                    current_method,
+                    current_url,
+                    allowed=False,
+                    reason=egress_block,
+                    host=url_host(current_url),
+                )
+                return Response(
+                    url=current_url,
+                    status=0,
+                    error=f"BLOCKED (egress): {egress_block}",
+                    blocked=True,
+                    headers={},
+                    redirect_chain=chain,
+                )
 
             self.limiter.wait(_origin_key(current_url))
             response = self._single_request(
@@ -287,6 +295,11 @@ class HttpClient:
                     time.sleep(delay)
                     continue
                 return out
+            except GuardedConnectError as exc:
+                # Connection denied by the egress/DNS guard (e.g. rebinding to a
+                # private address). Never retried.
+                self.audit.request(method, url, allowed=False, reason=str(exc), host=url_host(url))
+                return Response(url=url, status=0, error=f"BLOCKED (egress): {exc}", blocked=True, headers={})
             except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as exc:
                 last_error = str(getattr(exc, "reason", exc))
                 if attempt < attempts - 1:
@@ -306,6 +319,37 @@ class HttpClient:
         if resp.status in (400, 405, 501) or resp.status == 0:
             resp = self.get(url, **kwargs)
         return resp
+
+    def _egress_guard(self, url: str) -> str | None:
+        """Independent network-level egress check (DNS-rebinding / SSRF defense).
+
+        Resolves the URL hostname and blocks when any resolved address is private,
+        loopback, link-local, reserved, multicast or unspecified. This runs in
+        addition to the pattern-based scope check, at the IP layer, so an in-scope
+        hostname that resolves to a private address cannot smuggle an internal
+        request past the guard. Literal IPs and known-local hostnames
+        (localhost/.local) are left to the scope check, which already handles them.
+        """
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or ""
+        if not host:
+            return "unparseable host"
+        try:
+            ipaddress.ip_address(strip_port(host))
+            return None  # literal IP — handled by scope.check()
+        except ValueError:
+            pass
+        if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+            return None
+        try:
+            infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        except socket.gaierror as exc:
+            return f"DNS resolution failed for {host}: {exc}"
+        for info in infos:
+            ip = info[4][0]
+            if is_private_host(ip):
+                return f"host {host} resolves to private/reserved address {ip}"
+        return None
 
 
 def _retry_delay(resp: Response, attempt: int) -> float:

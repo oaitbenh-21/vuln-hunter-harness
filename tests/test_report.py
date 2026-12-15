@@ -12,7 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 
 from vulnhunter.config import Workspace, load_config  # noqa: E402
 from vulnhunter.models import Evidence, Finding  # noqa: E402
-from vulnhunter.report import render_finding, render_index, run_json, write_finding_report  # noqa: E402
+from vulnhunter.report import render_finding, render_index, run as report_run, run_json, write_finding_report  # noqa: E402
 from vulnhunter.storage import Store  # noqa: E402
 
 
@@ -93,6 +93,47 @@ class IndexRendering(unittest.TestCase):
     def test_empty_index(self):
         idx = render_index([], program="p")
         self.assertIn("No findings recorded", idx)
+
+
+class ProfessionalReportTests(unittest.TestCase):
+    def test_render_has_behavior_and_impact_sections(self):
+        f = Finding(
+            title="Reflected XSS",
+            category="xss",
+            severity="high",
+            asset="a.com",
+            description="Search reflects the q parameter.",
+            impact="Session hijacking via credential theft.",
+            observed_impact="A script tag executed in the returned DOM.",
+            remediation="Encode output contextually.",
+        )
+        md = render_finding(f)
+        for section in ("## Severity rationale", "## Expected behavior", "## Actual behavior", "### Observed impact", "### Potential impact"):
+            self.assertIn(section, md)
+        self.assertIn("A script tag executed", md)
+
+    def test_policy_refs_rendered(self):
+        f = Finding(title="X", category="xss", asset="a.com")
+        md = render_finding(f, policy_refs=["rules.md:1: XSS is eligible"])
+        self.assertIn("## Program policy", md)
+        self.assertIn("rules.md:1", md)
+
+    def test_never_auto_submits(self):
+        # Reports are files only and are marked for operator review, never auto-submitted.
+        f = Finding(title="X", category="xss", asset="a.com")
+        md = render_finding(f)
+        self.assertIn("never submitted automatically", md)
+
+
+class ConfirmedOnlyTests(unittest.TestCase):
+    def test_run_reports_only_validated(self):
+        store, ws = make_store()
+        confirmed = Finding(id="vh-confirmed", title="Confirmed XSS", category="xss", asset="a.com", status="validated")
+        candidate = Finding(id="vh-candidate", title="Candidate XSS", category="xss", asset="a.com", status="candidate")
+        store.add_findings([confirmed, candidate])
+        result = report_run(ws, store)
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["skipped_unconfirmed"], 1)
 
 
 if __name__ == "__main__":

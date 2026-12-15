@@ -30,11 +30,12 @@ export default function AssessmentsPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const [form, setForm] = useState<{ program: string; name: string; objective: string; mode: (typeof MODES)[number]; agents: string[]; confirm: boolean }>({
+  const [form, setForm] = useState<{ program: string; name: string; objective: string; mode: (typeof MODES)[number]; runMode: "auto" | "manual"; agents: string[]; confirm: boolean }>({
     program: "",
     name: "",
     objective: "",
     mode: "passive",
+    runMode: "auto",
     agents: [],
     confirm: false,
   });
@@ -59,6 +60,7 @@ export default function AssessmentsPage() {
         name: form.name,
         objective: form.objective.trim() || form.name,
         mode: form.mode,
+        runMode: form.runMode,
         agents,
         confirmAuthorization: true,
       });
@@ -167,6 +169,15 @@ export default function AssessmentsPage() {
                   Leave empty for the mode default. Each selected agent runs as its own headless Claude Code session through claude.sh and writes results to the ARTEX graph.
                 </p>
               </div>
+              <label className="flex items-start gap-2 text-sm text-muted md:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                  checked={form.runMode === "manual"}
+                  onChange={(e) => setForm({ ...form, runMode: e.target.checked ? "manual" : "auto" })}
+                />
+                <span>Manual mode — pause before each agent and ask me to continue.</span>
+              </label>
               <label className="flex items-start gap-2 text-sm text-muted md:col-span-2">
                 <input
                   type="checkbox"

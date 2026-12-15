@@ -1,11 +1,11 @@
 {
   "assessments": [
     {
-      "id": "c0c78e1a-05c0-4c17-8efc-cbae4c5e7cf8",
+      "id": "8418c545-d23f-4cb6-afff-1f43dc2ef541",
       "program": "juice-shop",
       "target": "juice-shop",
-      "name": "Juice Shop Assessment",
-      "objective": "Juice Shop Assessment",
+      "name": "Juice_Shop_Assessment_(ALL)",
+      "objective": "find all vulns that you can solve",
       "agents": [
         "planner",
         "goals",
@@ -13,17 +13,19 @@
         "pentest",
         "mainagent",
         "auto",
+        "reporter",
         "retester"
       ],
-      "mode": "passive",
-      "status": "draft",
-      "createdAt": "2026-12-15T13:18:13.544Z",
-      "startedAt": null,
-      "finishedAt": null,
-      "command": "./claude.sh --print --agent planner",
+      "mode": "deep",
+      "runMode": "auto",
+      "status": "cancelled",
+      "createdAt": "2026-12-15T17:14:00.301Z",
+      "startedAt": "2026-12-15T18:21:24.726Z",
+      "finishedAt": "2026-12-15T18:21:30.802Z",
+      "command": "./claude.sh --print --agent goals",
       "exitCode": null,
-      "summary": "Assessment created. LLM agents not started.",
-      "output": ""
+      "summary": "[llm] runtime: ./claude.sh (Claude Code, agent per step)\n[run] planner: planner agent\n[exit 1] planner in 4s\nPermission allow rule (--allowed-tools): Write(results/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(results/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(scripts/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(scripts/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(programs/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(programs/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(config/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(config/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(web/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(web/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(agents/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(agents/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(.claude/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(.claude/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(claude.sh) is not matched by file permission checks — only Edit(path) rules are. Use Edit(claude.sh) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(Makefile) is not matched by file permission checks — only Edit(path) rules are. Use Edit(Makefile) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(package.json) is not matched by file permission checks — only Edit(path) rules are. Use Edit(package.json) instead (Edit rules cover all file-\n[run] goals: goals agent\n[cancelled] goals: goals agent\n[cancelled] Assessment cancelled by operator.",
+      "output": "### planner\nAPI Error: 402 Insufficient Balance (request_id: bd26971e-70ac-4c10-a716-da696810af79)"
     }
   ]
 }

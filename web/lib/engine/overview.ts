@@ -49,10 +49,29 @@ export async function getOverview(): Promise<Overview> {
     }
   }
 
+  // Live LLM agent runs are not reflected in plan.json (ARTEX agents write to the
+  // graph, not to plan task statuses). Surface running / operator-gated assessments
+  // as in-progress work so the overview never shows "In progress: 0" while an agent
+  // is actively running.
+  const activeRuns = assessments.filter(
+    (a) => a.status === "running" || a.status === "awaiting_approval",
+  ).length;
+  if (activeRuns > 0) {
+    if (total === 0) {
+      // No plan yet (e.g. the planner is still building it): the runs are the only work.
+      total += activeRuns;
+      inProgress += activeRuns;
+    } else {
+      const shifted = Math.min(activeRuns, pending);
+      pending -= shifted;
+      inProgress += shifted;
+    }
+  }
+
   return {
     metrics: {
       programs: programs.length,
-      activeAssessments: assessments.filter((a) => a.status === "running").length,
+      activeAssessments: assessments.filter((a) => a.status === "running" || a.status === "awaiting_approval").length,
       assets: assets.length,
       endpoints: endpoints.length,
       candidateFindings: findings.filter((f) => f.status === "candidate" || f.status === "needs_review").length,

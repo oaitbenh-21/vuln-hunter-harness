@@ -141,28 +141,20 @@ def render_plan(tasks: list[PlanTask]) -> str:
 
 
 def status_report(ws: Workspace, store: Store, scope: Scope) -> dict[str, Any]:
-    tasks = store.load_plan()
-    findings = store.load_findings()
-    assets = store.load_assets()
-    by_status: dict[str, int] = {}
-    for t in tasks:
-        by_status[t.status] = by_status.get(t.status, 0) + 1
-    by_severity: dict[str, int] = {}
-    for f in findings:
-        by_severity[f.severity] = by_severity.get(f.severity, 0) + 1
+    snap = store.snapshot()
     return {
         "target": ws.target,
         "program": scope.program,
         "authorized": scope.authorized,
         "in_scope": scope.in_scope,
         "out_of_scope": scope.out_of_scope,
-        "assets": len(assets),
-        "live_assets": len([a for a in assets if a.status and a.status < 500]),
-        "tasks": len(tasks),
-        "tasks_by_status": by_status,
-        "findings": len(findings),
-        "findings_by_severity": by_severity,
-        "next_task": next((t.to_dict() for t in tasks if t.status in ("pending", "in_progress")), None),
+        "assets": snap["assets"],
+        "live_assets": snap["live_assets"],
+        "tasks": snap["tasks"],
+        "tasks_by_status": snap["tasks_by_status"],
+        "findings": snap["findings"],
+        "findings_by_severity": snap["findings_by_severity"],
+        "next_task": snap["next_task"],
     }
 
 

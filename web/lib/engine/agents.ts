@@ -15,6 +15,7 @@ export const AGENT_ENGINE: Record<string, string[]> = {
   auto: ["artex set_goals", "artex add_intent", "artex set_constraints"],
   reporter: ["findings", "artex list_findings"],
   retester: ["artex get_finding_retest_context", "artex record_finding_retest_result"],
+  validator: ["artex list_findings", "artex get_finding_validation_context", "artex record_validation", "validate"],
 };
 
 const ORDER = [
@@ -24,9 +25,29 @@ const ORDER = [
   "pentest",
   "mainagent",
   "auto",
-  "reporter",
   "retester",
+  "validator",
+  "reporter",
 ];
+
+// Legacy plan.json tasks still carry the pre-ARTEX hunter agent names. Map them
+// onto the current ARTEX specialists so each agent's todo list is attributed
+// correctly in the dashboard.
+const LEGACY_AGENT_MAP: Record<string, string> = {
+  planner: "planner",
+  recon: "worker",
+  dir_finder: "worker",
+  misconfiguration: "worker",
+  web_hunter: "pentest",
+  api_hunter: "pentest",
+  graphql_hunter: "pentest",
+  code_review: "reporter",
+  reports: "reporter",
+};
+
+function attributedAgent(taskAgent: string): string {
+  return LEGACY_AGENT_MAP[taskAgent] ?? taskAgent;
+}
 
 export async function listPlans(target?: string): Promise<Array<{ target: string; tasks: PlanTask[] }>> {
   const targets = target ? [target] : await listDir(RESULTS_DIR);
@@ -45,22 +66,25 @@ export async function listAgents(): Promise<AgentInfo[]> {
   const assessments = await listAssessments();
   const plans = await listPlans();
 
+  const tasksByAgent = new Map<string, PlanTask[]>();
+  for (const plan of plans) {
+    for (const task of plan.tasks) {
+      const owner = attributedAgent(task.agent);
+      const list = tasksByAgent.get(owner) ?? [];
+      list.push(task);
+      tasksByAgent.set(owner, list);
+    }
+  }
+
   const agents: AgentInfo[] = [];
   for (const entry of entries) {
     if (!entry.endsWith(".md")) continue;
     const raw = await readText(path.join(AGENTS_DIR, entry));
     const { attrs, tools } = parseFrontmatter(raw);
     const name = attrs.name || entry.replace(/\.md$/, "");
-    const running = assessments.find((a) => a.status === "running" && a.agents.includes(name));
-    let done = 0;
-    let total = 0;
-    for (const plan of plans) {
-      for (const task of plan.tasks) {
-        if (task.agent !== name) continue;
-        total += 1;
-        if (task.status === "done" || task.status === "skipped") done += 1;
-      }
-    }
+    const running = assessments.find((a) => (a.status === "running" || a.status === "awaiting_approval") && a.agents.includes(name));
+    const tasks = tasksByAgent.get(name) ?? [];
+    const done = tasks.filter((t) => t.status === "done" || t.status === "skipped").length;
     agents.push({
       name,
       description: attrs.description || "",
@@ -73,7 +97,14 @@ export async function listAgents(): Promise<AgentInfo[]> {
       lastExecution: running?.startedAt ?? null,
       currentTask: running ? `${running.name} (${running.mode})` : null,
       tasksDone: done,
-      tasksTotal: total,
+      tasksTotal: tasks.length,
+      tasks: tasks.map((t) => ({
+        id: t.id,
+        description: t.description,
+        status: t.status,
+        priority: t.priority,
+        command: t.command,
+      })),
       findings: findings.filter((f) => (f.agent || "") === name).length,
       runtime: "claude.sh",
       engine: AGENT_ENGINE[name] ?? [],

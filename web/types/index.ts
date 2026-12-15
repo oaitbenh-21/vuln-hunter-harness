@@ -147,7 +147,8 @@ export interface Assessment {
   objective?: string;
   agents: string[];
   mode: "passive" | "standard" | "deep";
-  status: "draft" | "running" | "completed" | "failed" | "cancelled";
+  runMode: "auto" | "manual";
+  status: "draft" | "running" | "awaiting_approval" | "completed" | "failed" | "cancelled";
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -155,6 +156,14 @@ export interface Assessment {
   exitCode: number | null;
   summary: string;
   output: string;
+}
+
+export interface AgentTask {
+  id: string;
+  description: string;
+  status: "pending" | "in_progress" | "done" | "skipped" | "blocked";
+  priority: number;
+  command: string;
 }
 
 export interface AgentInfo {
@@ -168,6 +177,7 @@ export interface AgentInfo {
   currentTask: string | null;
   tasksDone: number;
   tasksTotal: number;
+  tasks: AgentTask[];
   findings: number;
   runtime?: string;
   engine?: string[];

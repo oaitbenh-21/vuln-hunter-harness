@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useAgents, useAssessments } from "@/hooks/use-api";
-import { Badge, EmptyState, ErrorState, PageHeader, Panel, Spinner } from "@/components/ui";
+import { AgentTaskList, Badge, EmptyState, ErrorState, PageHeader, Panel, Spinner } from "@/components/ui";
 
 export default function AgentsPage() {
   const { data, error, isLoading, refetch } = useAgents();
@@ -43,6 +43,16 @@ export default function AgentsPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">Tools granted ({agent.tools.length})
                     {agent.tools.map(tool=><span key={tool} className="tag">{tool}</span>)}
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-text">
+                      Todo ({agent.tasksDone}/{agent.tasksTotal} completed)
+                    </p>
+                    {agent.tasks.length ? (
+                      <AgentTaskList tasks={agent.tasks} />
+                    ) : (
+                      <p className="mt-1 text-xs text-dim">No plan tasks assigned to this agent.</p>
+                    )}
                   </div>
                   {runs.isLoading && <Spinner label="Reading assignments"/>}
                   {runs.error && <ErrorState message={runs.error.message} onRetry={()=>void runs.refetch()}/>}

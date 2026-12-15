@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import html
 import os
 import re
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,9 +53,19 @@ def read_text(path: os.PathLike[str] | str, default: str = "") -> str:
 
 
 def write_text(path: os.PathLike[str] | str, content: str) -> Path:
+    """Write a file atomically (temp file + rename) so a crash never leaves a
+    half-written JSON/evidence file behind. All VulnHunter state goes through this."""
     p = Path(path)
     ensure_dir(p.parent)
-    p.write_text(content, encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=f".{p.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.replace(tmp, p)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
     return p
 
 
@@ -105,12 +117,24 @@ def is_private_host(host: str) -> bool:
         ip = ipaddress.ip_address(h)
     except ValueError:
         return h in {"localhost", "localhost.localdomain"} or h.endswith(".local")
+
+    if ip.version == 6:
+        # IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible (::a.b.c.d) forms are
+        # IPv4 addresses in disguise; evaluate their private-ness as IPv4 so they
+        # cannot be used to smuggle a loopback/RFC1918 address past the guard.
+        mapped = ip.ipv4_mapped
+        if mapped is not None:
+            ip = mapped
+        elif 1 < int(ip) < 2**32:
+            ip = ipaddress.IPv4Address(int(ip))
+
     return (
         ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_reserved
         or ip.is_multicast
+        or ip.is_unspecified
     )
 
 
