@@ -5,3 +5,5 @@
 {"id":"53989aa4-6085-404d-a97f-22cf93cbf8a4","ts":"2026-12-14T14:37:28.232Z","actor":"operator","action":"auth.login","target":"","assessmentId":"","result":"success"}
 {"id":"a6dd84c0-2c03-401c-b5ad-32867abd66d4","ts":"2026-12-14T14:46:59.700Z","actor":"operator","action":"auth.login","target":"","assessmentId":"","result":"success"}
 {"id":"cd248c0e-bfeb-4abf-943e-b3cb804428c1","ts":"2026-12-14T15:21:33.567Z","actor":"operator","action":"report.generate","target":"as-watson","assessmentId":"","result":"ok","metadata":{"exitCode":0}}
+{"id":"fc9cdac1-bd88-4367-aeb1-508a2889812c","ts":"2026-12-15T00:21:26.783Z","actor":"operator","action":"auth.login","target":"","assessmentId":"","result":"success"}
+{"id":"9d7d0023-de5c-4133-9bb6-38d247779b17","ts":"2026-12-15T00:32:56.229Z","actor":"operator","action":"report.generate","target":"juice-shop-local","assessmentId":"","result":"ok","metadata":{"exitCode":0}}
