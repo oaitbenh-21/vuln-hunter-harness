@@ -15,6 +15,11 @@ interface SafetyConfig {
   max_requests_per_minute?: number;
   global_concurrency?: number;
 }
+interface LlmConfig {
+  base_url?: string;
+  api_key?: string;
+  model?: string;
+}
 
 export default function SettingsPage() {
   const { data, error, isLoading, refetch } = useSettings();
@@ -22,13 +27,19 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const [httpDraft, setHttp] = useState<HttpConfig>();
   const [safetyDraft, setSafety] = useState<SafetyConfig>();
+  const [llmDraft, setLlm] = useState<LlmConfig>();
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  const config = data?.config as { http?: HttpConfig; safety?: SafetyConfig } | undefined;
+  const config = data?.config as { http?: HttpConfig; safety?: SafetyConfig; llm?: LlmConfig } | undefined;
   const http = httpDraft ?? config?.http ?? {};
   const safety = safetyDraft ?? config?.safety ?? {};
+  const llm = llmDraft ?? config?.llm ?? {};
+  const llmBaseUrl = llm.base_url ?? "";
+  const llmModel = llm.model ?? "";
+  const llmApiKey = llmDraft?.api_key ?? "";
+  const llmKeyConfigured = Boolean(config?.llm?.api_key);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -45,6 +56,11 @@ export default function SettingsPage() {
         safety: {
           max_requests_per_minute: Number(safety.max_requests_per_minute ?? 120),
           global_concurrency: Number(safety.global_concurrency ?? 3),
+        },
+        llm: {
+          base_url: llmBaseUrl.trim() || undefined,
+          model: llmModel.trim() || undefined,
+          api_key: llmApiKey.trim() || undefined,
         },
       });
       await qc.invalidateQueries({ queryKey: ["settings"] });
@@ -158,6 +174,49 @@ export default function SettingsPage() {
               {status.data?.error ? <p className="mt-3 text-sm text-danger">{status.data.error}</p> : null}
             </Panel>
           </div>
+
+          <Panel title="LLM runtime" action={<span className="tag">claude.sh</span>}>
+            <form onSubmit={save} onChange={() => setSaved(false)} className="flex flex-col gap-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Base URL" htmlFor="llm-base-url" hint="Anthropic-compatible endpoint for the LLM runtime.">
+                  <input
+                    id="llm-base-url"
+                    className="field"
+                    value={llmBaseUrl}
+                    onChange={(e) => setLlm({ ...llm, base_url: e.target.value })}
+                    placeholder="https://api.deepseek.com/anthropic"
+                  />
+                </Field>
+                <Field label="Model" htmlFor="llm-model" hint="Model id passed to claude.sh.">
+                  <input
+                    id="llm-model"
+                    className="field"
+                    value={llmModel}
+                    onChange={(e) => setLlm({ ...llm, model: e.target.value })}
+                    placeholder="deepseek-v4-pro[1m]"
+                  />
+                </Field>
+                <div className="sm:col-span-2">
+                  <Field label="API key" htmlFor="llm-api-key" hint={llmKeyConfigured ? "A key is configured — leave blank to keep it." : "No key configured yet."}>
+                    <input
+                      id="llm-api-key"
+                      type="password"
+                      className="field"
+                      autoComplete="off"
+                      value={llmApiKey}
+                      onChange={(e) => setLlm({ ...llm, api_key: e.target.value })}
+                      placeholder={llmKeyConfigured ? "•••••••• (unchanged)" : "sk-…"}
+                    />
+                  </Field>
+                </div>
+              </div>
+              {saveError ? <ErrorState message={saveError} /> : null}
+              {saved ? <p className="notice" role="status">Saved LLM runtime config to config/local.json.</p> : null}
+              <button type="submit" className="btn btn-primary w-fit" disabled={busy}>
+                {busy ? "Saving…" : "Save LLM config"}
+              </button>
+            </form>
+          </Panel>
 
           <Panel title="Environment">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

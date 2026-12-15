@@ -12,20 +12,41 @@ export interface EngineConfig {
   dirfinder?: Record<string, unknown>;
   api?: Record<string, unknown>;
   graphql?: Record<string, unknown>;
+  llm?: LlmConfig;
   [key: string]: unknown;
 }
 
+export interface LlmConfig {
+  base_url?: string;
+  api_key?: string;
+  model?: string;
+}
+
 const CONFIG_PATH = path.join(ROOT, "config", "vulnhunter.json");
+const LOCAL_PATH = path.join(ROOT, "config", "local.json");
+
+async function readLlm(): Promise<LlmConfig> {
+  const local = await readJson<{ llm?: LlmConfig }>(LOCAL_PATH, {});
+  return local.llm ?? {};
+}
+
+async function writeLlm(llm: LlmConfig): Promise<void> {
+  const local = await readJson<Record<string, unknown>>(LOCAL_PATH, {});
+  local.llm = llm;
+  await writeJsonAtomic(LOCAL_PATH, local);
+}
 
 export async function getSettings(): Promise<{
   config: EngineConfig;
   environment: Record<string, string>;
   configPath: string;
+  llmPath: string;
 }> {
-  const config = await readJson<EngineConfig>(CONFIG_PATH, {});
+  const [config, llm] = await Promise.all([readJson<EngineConfig>(CONFIG_PATH, {}), readLlm()]);
   return {
-    config,
+    config: { ...config, llm },
     configPath: "config/vulnhunter.json",
+    llmPath: "config/local.json",
     environment: {
       VULNHUNTER_ROOT: process.env.VULNHUNTER_ROOT ?? "(cwd)",
       VULNHUNTER_PYTHON: process.env.VULNHUNTER_PYTHON ?? "python3",
@@ -43,12 +64,31 @@ export async function updateSettings(input: SettingsUpdateInput, actor: string):
     safety: { ...(current.safety ?? {}), ...(input.safety ?? {}) },
   };
   await writeJsonAtomic(CONFIG_PATH, next);
+
+  if (input.llm) {
+    const llm = await readLlm();
+    const merged: LlmConfig = { ...llm };
+    if (input.llm.base_url !== undefined) merged.base_url = input.llm.base_url;
+    if (input.llm.model !== undefined) merged.model = input.llm.model;
+    // Only overwrite the key when a non-empty value is provided (blank = keep existing).
+    if (input.llm.api_key) merged.api_key = input.llm.api_key;
+    await writeLlm(merged);
+  }
+
   await recordActivity({
     actor,
     action: "settings.update",
     target: "",
     result: "ok",
-    metadata: { http: input.http, safety: input.safety },
+    metadata: {
+      http: input.http,
+      safety: input.safety,
+      llm: {
+        base_url: input.llm?.base_url,
+        model: input.llm?.model,
+        api_key_set: Boolean(input.llm?.api_key),
+      },
+    },
   });
-  return next;
+  return { ...next, llm: await readLlm() };
 }

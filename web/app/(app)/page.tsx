@@ -212,6 +212,30 @@ export default function OverviewPage() {
             </Panel>
           </div>
 
+          <Panel title="Agent logs" action={<Link className="link text-xs" href="/assessments">All runs</Link>}>
+            {data.recentAssessments.filter((a) => a.status !== "draft").length === 0 ? (
+              <EmptyState title="No agent runs yet" description="Launch an LLM agent above to see its run log here." />
+            ) : (
+              <div className="flex flex-col">
+                {data.recentAssessments
+                  .filter((a) => a.status !== "draft")
+                  .map((assessment) => (
+                    <details key={assessment.id} className="agent-row">
+                      <summary>
+                        <span className="font-mono">{assessment.agents.join(", ") || "—"}</span>
+                        <span><AssessmentStatusBadge status={assessment.status} /></span>
+                        <span className="text-xs text-muted">{assessment.target} · {assessment.mode}</span>
+                        <span className="text-right text-xs text-muted"><Timestamp value={assessment.startedAt ?? assessment.createdAt} /></span>
+                      </summary>
+                      <div className="px-5 pb-4">
+                        <pre className="code max-h-64">{assessment.summary || "No step log yet."}</pre>
+                      </div>
+                    </details>
+                  ))}
+              </div>
+            )}
+          </Panel>
+
           <Panel title="Program authorization" action={<Link className="link text-xs" href="/programs">Manage scope</Link>}>
             {programs.isLoading && <Spinner/>}
             {programs.error ? <ErrorState message={programs.error.message} onRetry={()=>void programs.refetch()}/> : programs.data?.length === 0 ? <p className="text-sm text-muted">No programs configured.</p> : programs.data?.map(p=><Link key={p.slug} href={`/programs/${encodeURIComponent(p.slug)}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-2 text-sm last:border-0 hover:bg-surface-2">{p.name}<Badge tone={p.authorized?'ok':'warn'}>{p.authorized?'Authorized':'Not authorized'}</Badge></Link>)}

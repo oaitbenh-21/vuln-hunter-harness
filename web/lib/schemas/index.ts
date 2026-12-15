@@ -75,6 +75,13 @@ export const settingsUpdateSchema = z.object({
       global_concurrency: z.number().int().min(1).max(50).optional(),
     })
     .optional(),
+  llm: z
+    .object({
+      base_url: z.string().trim().max(500).optional(),
+      api_key: z.string().trim().max(500).optional(),
+      model: z.string().trim().min(1).max(200).optional(),
+    })
+    .optional(),
 });
 
 export const wordlistUploadSchema = z.object({
