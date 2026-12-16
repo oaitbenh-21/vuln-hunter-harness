@@ -4,21 +4,21 @@
 
 authorized: true
 authorization_reference: ""
-program: "Juice Shop"
+program: "Juice Shop Assessment"
 platform: "private"
 
 ## Rate limits
 
-rps: 100
-concurrency: 50
-max_requests_per_minute: 1000
+rps: 5
+concurrency: 3
+max_requests_per_minute: 120
 max_retries: 2
 timeout: 15
 
 ## In scope
 
-- http::/localhost:8081/*
-- http::/localhost:8081/
+- http://localhost:8089/
+- http://localhost:8089/*
 
 ## Out of scope
 

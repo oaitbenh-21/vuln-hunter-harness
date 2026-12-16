@@ -1,11 +1,11 @@
 {
   "assessments": [
     {
-      "id": "82f2ff7d-763d-4eb1-b898-591d35d2d6d4",
+      "id": "ed3e74ae-5e61-4b56-b644-d0e3b53738ef",
       "program": "juice-shop",
       "target": "juice-shop",
-      "name": "Juice Shop Assessment(opencode)",
-      "objective": "try to find all vulns found in this program",
+      "name": "Juice Shop Assessment",
+      "objective": "get all vulns that you can",
       "agents": [
         "planner",
         "goals",
@@ -14,20 +14,19 @@
         "mainagent",
         "auto",
         "retester",
-        "validator",
-        "reporter"
+        "validator"
       ],
       "mode": "deep",
       "runMode": "auto",
       "runtime": "opencode",
       "model": "agentrouter/deepseek-v4.1-flash",
       "status": "running",
-      "createdAt": "2026-12-16T16:59:20.563Z",
-      "startedAt": "2026-12-16T16:59:22.083Z",
+      "createdAt": "2026-12-16T17:39:16.102Z",
+      "startedAt": "2026-12-16T17:39:33.810Z",
       "finishedAt": null,
-      "command": "opencode run --agent goals --model agentrouter/deepseek-v4.1-flash",
+      "command": "opencode run --agent mainagent --model agentrouter/deepseek-v4.1-flash",
       "exitCode": null,
-      "summary": "[llm] runtime: OpenCode (model: agentrouter/deepseek-v4.1-flash) (agent per step)\n[run] planner: planner agent\n[exit 1] planner in 900s\n[timeout] planner: LLM run exceeded its time budget\n[run] goals: goals agent",
+      "summary": "[llm] runtime: OpenCode (model: agentrouter/deepseek-v4.1-flash) (agent per step)\n[run] planner: planner agent\n[exit 1] planner in 900s\n[timeout] planner: LLM run exceeded its time budget\n[run] goals: goals agent\n[exit 1] goals in 900s\n[timeout] goals: LLM run exceeded its time budget\n[run] worker: worker agent\n[exit 1] worker in 900s\n[timeout] worker: LLM run exceeded its time budget\n[run] pentest: pentest agent\n[exit 1] pentest in 900s\n[timeout] pentest: LLM run exceeded its time budget\n[run] mainagent: mainagent agent",
       "output": ""
     }
   ]

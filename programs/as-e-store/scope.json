@@ -1,0 +1,17 @@
+{
+  "program": "E store program",
+  "platform": "private",
+  "authorized": true,
+  "authorization_reference": "",
+  "in_scope": [
+    "https://e-store-theta-coral.vercel.app/",
+    "https://e-store-theta-coral.vercel.app/*"
+  ],
+  "out_of_scope": [],
+  "rules": [],
+  "forbidden_actions": [],
+  "rps": 5,
+  "concurrency": 3,
+  "max_requests_per_minute": 120,
+  "notes": "Managed by VulnHunter Web. scope.json is authoritative for the engine."
+}

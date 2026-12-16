@@ -1,10 +1,10 @@
 # Program
 
-program: "Juice Shop"
+program: "Juice Shop Assessment"
 platform: "private"
 
 ## Description
 
-ctf and web challenges platform
+No description provided.
 
 _Managed by VulnHunter Web._

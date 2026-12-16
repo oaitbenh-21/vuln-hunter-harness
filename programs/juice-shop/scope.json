@@ -1,17 +1,17 @@
 {
-  "program": "Juice Shop",
+  "program": "Juice Shop Assessment",
   "platform": "private",
   "authorized": true,
   "authorization_reference": "",
   "in_scope": [
-    "http::/localhost:8081/*",
-    "http::/localhost:8081/"
+    "http://localhost:8089/",
+    "http://localhost:8089/*"
   ],
   "out_of_scope": [],
   "rules": [],
   "forbidden_actions": [],
-  "rps": 100,
-  "concurrency": 50,
-  "max_requests_per_minute": 1000,
+  "rps": 5,
+  "concurrency": 3,
+  "max_requests_per_minute": 120,
   "notes": "Managed by VulnHunter Web. scope.json is authoritative for the engine."
 }
