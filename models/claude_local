@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+# Run from the repository root so Claude loads the full VulnHunter harness
+# (CLAUDE.md, .claude/settings.json, .claude/agents, .claude/skills).
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+
+export ANTHROPIC_BASE_URL="${ANTHROPIC_BASE_URL:-https://agentrouter.org}"
+export ANTHROPIC_AUTH_TOKEN="${ANTHROPIC_AUTH_TOKEN:-sk-WxJhXcUSfgcq3DH6h6S3LH0WREYu4FClx0YpdtKC73Wbq8SD}"
+
+export ANTHROPIC_MODEL="${ANTHROPIC_MODEL:-deepseek-v4.1-flash}"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="${ANTHROPIC_DEFAULT_SONNET_MODEL:-$ANTHROPIC_MODEL}"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="${ANTHROPIC_DEFAULT_OPUS_MODEL:-$ANTHROPIC_MODEL}"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-$ANTHROPIC_MODEL}"
+
+exec claude --model "$ANTHROPIC_MODEL" "$@"

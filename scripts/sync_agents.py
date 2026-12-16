@@ -1,26 +1,34 @@
 #!/usr/bin/env python3
-"""Generate native OpenCode agents from the canonical specs in agents/.
+"""Generate native agent files for BOTH runtimes from agents/.
 
-The root ``agents/`` directory is the single source of truth. OpenCode discovers
-agents in ``.opencode/agents/``, so this script writes a thin, deterministic copy
-with an auto-generated banner. Run it after editing a canonical spec:
+The root ``agents/`` directory is the single source of truth and every spec in
+it must be usable by either runtime the operator picks in the dashboard:
 
-    python3 scripts/sync_agents.py          # write
-    python3 scripts/sync_agents.py --check  # exit 1 if out of date
+* OpenCode discovers agents in ``.opencode/agents/`` — the canonical
+  frontmatter (OpenCode-shaped ``tools:`` map) is copied verbatim.
+* Claude Code discovers agents in ``.claude/agents/`` — the frontmatter is
+  re-rendered in Claude's shape (``tools: Read, Glob, ...``). Canonical
+  ``artex_*``/``vh_*`` tools have no Claude equivalent, so they are dropped
+  from the Claude tool list; in Claude mode those operations go through the
+  guarded CLI (``python3 scripts/vh artex ...``), per CLAUDE.md.
 
-Only a small YAML subset is needed because the canonical frontmatter is already
-OpenCode-shaped. We copy it verbatim and only validate it.
+Run it after editing a canonical spec:
+
+    python3 scripts/sync_agents.py          # write both runtimes
+    python3 scripts/sync_agents.py --check  # exit 1 if either tree is stale
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "agents"
-DST = ROOT / ".opencode" / "agents"
+OPENCODE_DST = ROOT / ".opencode" / "agents"
+CLAUDE_DST = ROOT / ".claude" / "agents"
 
 BANNER = (
     "<!-- AUTO-GENERATED from agents/{name}.md by scripts/sync_agents.py. "
@@ -30,8 +38,23 @@ BANNER = (
 ALLOWED_MODES = {"subagent", "primary", "all"}
 REQUIRED_FIELDS = {"name", "description", "mode"}
 
+# Canonical (OpenCode) tool names -> Claude Code tool names. Canonical tools
+# not listed here (artex_*, vh_*) are OpenCode-native and are intentionally
+# omitted from the Claude wrapper.
+CLAUDE_TOOL_MAP = {
+    "read": "Read",
+    "glob": "Glob",
+    "grep": "Grep",
+    "write": "Write",
+    "edit": "Edit",
+    "bash": "Bash",
+    "todowrite": "TodoWrite",
+    "task": "Task",
+    "question": "AskUserQuestion",
+}
 
-def parse_frontmatter(text: str) -> tuple[dict[str, str], str, str]:
+
+def parse_frontmatter(text: str) -> tuple[dict[str, str], str, str, dict[str, str]]:
     if not text.startswith("---\n"):
         raise ValueError("missing opening frontmatter delimiter")
     end = text.find("\n---\n", 4)
@@ -40,19 +63,25 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str, str]:
     fm = text[4:end]
     body = text[end + len("\n---\n"):]
     data: dict[str, str] = {}
+    tools: dict[str, str] = {}
+    section: str | None = None
     for line in fm.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.startswith("  ") and ":" in line and section == "tools":
+            key, value = line.strip().split(":", 1)
+            tools[key.strip()] = value.strip()
             continue
         if ":" not in line:
             continue
         key, value = line.split(":", 1)
-        data[key.strip()] = value.strip()
-    return data, fm, body
+        key = key.strip()
+        section = key if not value.strip() else None
+        data[key] = value.strip()
+    return data, fm, body, tools
 
 
-def render(src_file: Path) -> tuple[str, dict[str, str]]:
-    text = src_file.read_text(encoding="utf-8")
-    data, fm, body = parse_frontmatter(text)
+def validate(src_file: Path, data: dict[str, str]) -> str:
     name = data.get("name") or src_file.stem
     missing = REQUIRED_FIELDS - set(data)
     if missing:
@@ -61,50 +90,100 @@ def render(src_file: Path) -> tuple[str, dict[str, str]]:
         raise ValueError(f"{src_file.name}: frontmatter name '{name}' must match filename")
     if data.get("mode") not in ALLOWED_MODES:
         raise ValueError(f"{src_file.name}: mode must be one of {sorted(ALLOWED_MODES)}")
+    return name
+
+
+def render_opencode(src_file: Path) -> tuple[str, str]:
+    text = src_file.read_text(encoding="utf-8")
+    data, fm, body, _tools = parse_frontmatter(text)
+    name = validate(src_file, data)
     out = f"---\n{fm}\n---\n{BANNER.format(name=name)}\n\n{body.lstrip()}"
-    return out, data
+    return out, name
+
+
+def render_claude(src_file: Path) -> tuple[str, str]:
+    text = src_file.read_text(encoding="utf-8")
+    data, _fm, body, tools = parse_frontmatter(text)
+    name = validate(src_file, data)
+    claude_tools = [
+        CLAUDE_TOOL_MAP[key]
+        for key, enabled in tools.items()
+        if enabled.lower() == "true" and key in CLAUDE_TOOL_MAP
+    ]
+    fm_lines = [
+        f"name: {name}",
+        f"description: {json.dumps(data.get('description', ''))}",
+    ]
+    if claude_tools:
+        fm_lines.append(f"tools: {', '.join(claude_tools)}")
+    note = (
+        "> Claude runtime note: this wrapper is generated from the canonical spec in "
+        f"`agents/{name}.md`. OpenCode-native `artex_*`/`vh_*` tools are invoked here "
+        "through the guarded CLI: `python3 scripts/vh artex <tool> --args '<json>'`."
+    )
+    out = (
+        f"---\n{'\n'.join(fm_lines)}\n---\n{BANNER.format(name=name)}\n\n"
+        f"{note}\n\n{body.lstrip()}"
+    )
+    return out, name
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Sync canonical agents into .opencode/agents")
+    parser = argparse.ArgumentParser(
+        description="Sync canonical agents/ specs into .opencode/agents and .claude/agents"
+    )
     parser.add_argument("--check", action="store_true", help="Fail if generated files are stale")
     args = parser.parse_args(argv)
 
     if not SRC.exists():
         print(f"[sync] canonical agents directory not found: {SRC}", file=sys.stderr)
         return 2
-    DST.mkdir(parents=True, exist_ok=True)
 
     sources = sorted(SRC.glob("*.md"))
     if not sources:
         print(f"[sync] no agent specs found in {SRC}", file=sys.stderr)
         return 2
 
+    targets: list[tuple[Path, object]] = [
+        (OPENCODE_DST, render_opencode),
+        (CLAUDE_DST, render_claude),
+    ]
+    expected_names = {src_file.name for src_file in sources}
     stale: list[str] = []
-    for src_file in sources:
-        try:
-            rendered, _ = render(src_file)
-        except ValueError as exc:
-            print(f"[sync] error: {exc}", file=sys.stderr)
-            return 2
-        target = DST / src_file.name
-        if not target.exists() or target.read_text(encoding="utf-8") != rendered:
-            stale.append(src_file.name)
-            if not args.check:
-                target.write_text(rendered, encoding="utf-8")
+
+    for dst_dir, renderer in targets:
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        # Prune generated files that no longer have a canonical spec.
+        for existing in sorted(dst_dir.glob("*.md")):
+            if existing.name not in expected_names:
+                label = f"{dst_dir.relative_to(ROOT)}/{existing.name} (orphan)"
+                stale.append(label)
+                if not args.check:
+                    existing.unlink()
+        for src_file in sources:
+            try:
+                rendered, _name = renderer(src_file)  # type: ignore[operator]
+            except ValueError as exc:
+                print(f"[sync] error: {exc}", file=sys.stderr)
+                return 2
+            target = dst_dir / src_file.name
+            if not target.exists() or target.read_text(encoding="utf-8") != rendered:
+                stale.append(f"{dst_dir.relative_to(ROOT)}/{src_file.name}")
+                if not args.check:
+                    target.write_text(rendered, encoding="utf-8")
 
     if args.check:
         if stale:
             print("[sync] stale agents: " + ", ".join(stale), file=sys.stderr)
             print("[sync] run `make sync` to regenerate", file=sys.stderr)
             return 1
-        print(f"[sync] {len(sources)} agents up to date")
+        print(f"[sync] {len(sources)} agents up to date for opencode + claude")
         return 0
 
     if stale:
-        print(f"[sync] wrote {len(stale)} agent(s): " + ", ".join(stale))
+        print(f"[sync] wrote {len(stale)} agent file(s): " + ", ".join(stale))
     else:
-        print(f"[sync] {len(sources)} agents already up to date")
+        print(f"[sync] {len(sources)} agents already up to date for opencode + claude")
     return 0
 
 

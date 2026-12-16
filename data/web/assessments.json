@@ -1,11 +1,11 @@
 {
   "assessments": [
     {
-      "id": "8418c545-d23f-4cb6-afff-1f43dc2ef541",
+      "id": "82f2ff7d-763d-4eb1-b898-591d35d2d6d4",
       "program": "juice-shop",
       "target": "juice-shop",
-      "name": "Juice_Shop_Assessment_(ALL)",
-      "objective": "find all vulns that you can solve",
+      "name": "Juice Shop Assessment(opencode)",
+      "objective": "try to find all vulns found in this program",
       "agents": [
         "planner",
         "goals",
@@ -13,19 +13,22 @@
         "pentest",
         "mainagent",
         "auto",
-        "reporter",
-        "retester"
+        "retester",
+        "validator",
+        "reporter"
       ],
       "mode": "deep",
       "runMode": "auto",
-      "status": "cancelled",
-      "createdAt": "2026-12-15T17:14:00.301Z",
-      "startedAt": "2026-12-15T18:21:24.726Z",
-      "finishedAt": "2026-12-15T18:21:30.802Z",
-      "command": "./claude.sh --print --agent goals",
+      "runtime": "opencode",
+      "model": "agentrouter/deepseek-v4.1-flash",
+      "status": "running",
+      "createdAt": "2026-12-16T16:59:20.563Z",
+      "startedAt": "2026-12-16T16:59:22.083Z",
+      "finishedAt": null,
+      "command": "opencode run --agent goals --model agentrouter/deepseek-v4.1-flash",
       "exitCode": null,
-      "summary": "[llm] runtime: ./claude.sh (Claude Code, agent per step)\n[run] planner: planner agent\n[exit 1] planner in 4s\nPermission allow rule (--allowed-tools): Write(results/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(results/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(scripts/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(scripts/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(programs/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(programs/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(config/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(config/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(web/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(web/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(agents/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(agents/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(.claude/**) is not matched by file permission checks — only Edit(path) rules are. Use Edit(.claude/**) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(claude.sh) is not matched by file permission checks — only Edit(path) rules are. Use Edit(claude.sh) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(Makefile) is not matched by file permission checks — only Edit(path) rules are. Use Edit(Makefile) instead (Edit rules cover all file-editing tools).\nPermission deny rule (--disallowed-tools): Write(package.json) is not matched by file permission checks — only Edit(path) rules are. Use Edit(package.json) instead (Edit rules cover all file-\n[run] goals: goals agent\n[cancelled] goals: goals agent\n[cancelled] Assessment cancelled by operator.",
-      "output": "### planner\nAPI Error: 402 Insufficient Balance (request_id: bd26971e-70ac-4c10-a716-da696810af79)"
+      "summary": "[llm] runtime: OpenCode (model: agentrouter/deepseek-v4.1-flash) (agent per step)\n[run] planner: planner agent\n[exit 1] planner in 900s\n[timeout] planner: LLM run exceeded its time budget\n[run] goals: goals agent",
+      "output": ""
     }
   ]
 }

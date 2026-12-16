@@ -5,6 +5,8 @@ import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { useEngineStatus, useSettings } from "@/hooks/use-api";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, ErrorState, Field, PageHeader, Panel, Spinner } from "@/components/ui";
+import { ModelField, RUNTIME_OPTIONS, runtimeLabel } from "@/components/runtime-picker";
+import type { AgentRuntime } from "@/types";
 
 interface HttpConfig {
   timeout_seconds?: number;
@@ -19,6 +21,8 @@ interface LlmConfig {
   base_url?: string;
   api_key?: string;
   model?: string;
+  runtime?: AgentRuntime;
+  opencode_model?: string;
 }
 
 export default function SettingsPage() {
@@ -38,6 +42,8 @@ export default function SettingsPage() {
   const llm = llmDraft ?? config?.llm ?? {};
   const llmBaseUrl = llm.base_url ?? "";
   const llmModel = llm.model ?? "";
+  const defaultRuntime: AgentRuntime = llm.runtime === "claude" ? "claude" : "opencode";
+  const llmOpencodeModel = llm.opencode_model ?? "";
   const llmApiKey = llmDraft?.api_key ?? "";
   const llmKeyConfigured = Boolean(config?.llm?.api_key);
 
@@ -60,6 +66,8 @@ export default function SettingsPage() {
         llm: {
           base_url: llmBaseUrl.trim() || undefined,
           model: llmModel.trim() || undefined,
+          runtime: defaultRuntime,
+          opencode_model: llmOpencodeModel.trim() || undefined,
           api_key: llmApiKey.trim() || undefined,
         },
       });
@@ -165,6 +173,8 @@ export default function SettingsPage() {
                   <dd className="font-mono text-xs">{status.data.node}</dd>
                   <dt className="text-muted">OpenCode</dt>
                   <dd className="font-mono text-xs">{status.data.opencodeVersion}</dd>
+                  <dt className="text-muted">Claude Code</dt>
+                  <dd className="font-mono text-xs">{status.data.claudeVersion}</dd>
                   <dt className="text-muted">Root</dt>
                   <dd className="break-all font-mono text-xs">{status.data.root}</dd>
                   <dt className="text-muted">Config file</dt>
@@ -175,29 +185,48 @@ export default function SettingsPage() {
             </Panel>
           </div>
 
-          <Panel title="LLM runtime" action={<span className="tag">claude.sh</span>}>
+          <Panel title="LLM runtime" action={<span className="tag">{runtimeLabel(defaultRuntime)}</span>}>
             <form onSubmit={save} onChange={() => setSaved(false)} className="flex flex-col gap-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Base URL" htmlFor="llm-base-url" hint="Anthropic-compatible endpoint for the LLM runtime.">
+                <Field label="Default runtime" htmlFor="llm-runtime" hint="Used when a run does not pick one. OpenCode runs agents from .opencode/agents/; Claude via models/claude_local (.claude/agents/).">
+                  <select
+                    id="llm-runtime"
+                    className="field"
+                    value={defaultRuntime}
+                    onChange={(e) => setLlm({ ...llm, runtime: e.target.value as AgentRuntime })}
+                  >
+                    {RUNTIME_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Base URL (Claude only)" htmlFor="llm-base-url" hint="Not used by models/claude_local (the launcher supplies its own endpoint); kept for reference.">
                   <input
                     id="llm-base-url"
                     className="field"
                     value={llmBaseUrl}
                     onChange={(e) => setLlm({ ...llm, base_url: e.target.value })}
-                    placeholder="https://api.deepseek.com/anthropic"
+                    placeholder="https://agentrouter.org"
                   />
                 </Field>
-                <Field label="Model" htmlFor="llm-model" hint="Model id passed to claude.sh.">
-                  <input
-                    id="llm-model"
-                    className="field"
-                    value={llmModel}
-                    onChange={(e) => setLlm({ ...llm, model: e.target.value })}
-                    placeholder="deepseek-v4-pro[1m]"
-                  />
-                </Field>
+                <ModelField
+                  runtime="claude"
+                  idPrefix="llm-claude"
+                  label="Claude model (default)"
+                  hintText="Bare model id override passed to models/claude_local; empty = launcher default."
+                  model={llmModel}
+                  onModelChange={(value) => setLlm({ ...llm, model: value })}
+                />
+                <ModelField
+                  runtime="opencode"
+                  idPrefix="llm-opencode"
+                  label="OpenCode model (default)"
+                  hintText="provider/model passed to opencode run --model (groups: Available now, OpenCode free, Gemini — all, Codex — all). Empty = OpenCode's default."
+                  model={llmOpencodeModel}
+                  onModelChange={(value) => setLlm({ ...llm, opencode_model: value })}
+                />
                 <div className="sm:col-span-2">
-                  <Field label="API key" htmlFor="llm-api-key" hint={llmKeyConfigured ? "A key is configured — leave blank to keep it." : "No key configured yet."}>
+                  <Field label="API key (Claude only)" htmlFor="llm-api-key" hint={llmKeyConfigured ? "A key is configured — leave blank to keep it." : "No key configured yet."}>
                     <input
                       id="llm-api-key"
                       type="password"

@@ -3,6 +3,12 @@ import { ROOT } from "./root";
 import { readJson, writeJsonAtomic } from "./json";
 import { recordActivity } from "./activity";
 import type { SettingsUpdateInput } from "@/lib/schemas";
+import {
+  normalizeRuntime,
+  resolveRuntime,
+  validateModelId,
+  type AgentRuntime,
+} from "./agent-runner";
 
 export interface EngineConfig {
   engine?: { target?: string; programs_dir?: string; results_dir?: string; data_dir?: string; logs_dir?: string; wordlists_dir?: string };
@@ -19,7 +25,34 @@ export interface EngineConfig {
 export interface LlmConfig {
   base_url?: string;
   api_key?: string;
+  /** Claude Code model id (passed to models/claude_local). */
   model?: string;
+  /** Default runtime when a run does not pick one: "opencode" | "claude". */
+  runtime?: AgentRuntime;
+  /** OpenCode model id in provider/model form (e.g. opencode/muse-ember-1.1-free). */
+  opencode_model?: string;
+}
+
+export interface RuntimeDefaults {
+  runtime: AgentRuntime;
+  claudeModel?: string;
+  opencodeModel?: string;
+}
+
+/** Effective runtime + per-runtime default models from config/local.json. */
+export async function getRuntimeDefaults(): Promise<RuntimeDefaults> {
+  const llm = await readLlm();
+  const runtime = resolveRuntime(undefined, llm.runtime);
+  return {
+    runtime,
+    claudeModel: validateModelId(llm.model),
+    opencodeModel: validateModelId(llm.opencode_model),
+  };
+}
+
+/** Default model for a runtime (per-run overrides win over this). */
+export function defaultModelForRuntime(runtime: AgentRuntime, defaults: RuntimeDefaults): string | undefined {
+  return runtime === "claude" ? defaults.claudeModel : defaults.opencodeModel;
 }
 
 const CONFIG_PATH = path.join(ROOT, "config", "vulnhunter.json");
@@ -69,7 +102,9 @@ export async function updateSettings(input: SettingsUpdateInput, actor: string):
     const llm = await readLlm();
     const merged: LlmConfig = { ...llm };
     if (input.llm.base_url !== undefined) merged.base_url = input.llm.base_url;
-    if (input.llm.model !== undefined) merged.model = input.llm.model;
+    if (input.llm.model !== undefined) merged.model = validateModelId(input.llm.model);
+    if (input.llm.runtime !== undefined) merged.runtime = normalizeRuntime(input.llm.runtime);
+    if (input.llm.opencode_model !== undefined) merged.opencode_model = validateModelId(input.llm.opencode_model);
     // Only overwrite the key when a non-empty value is provided (blank = keep existing).
     if (input.llm.api_key) merged.api_key = input.llm.api_key;
     await writeLlm(merged);
@@ -86,6 +121,8 @@ export async function updateSettings(input: SettingsUpdateInput, actor: string):
       llm: {
         base_url: input.llm?.base_url,
         model: input.llm?.model,
+        runtime: input.llm?.runtime,
+        opencode_model: input.llm?.opencode_model,
         api_key_set: Boolean(input.llm?.api_key),
       },
     },

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
-import { useAgents, useAssessments, usePrograms } from "@/hooks/use-api";
+import { useAgents, useAssessments, usePrograms, useSettings } from "@/hooks/use-api";
+import { RuntimePicker, runtimeLabel } from "@/components/runtime-picker";
 import {
   AssessmentStatusBadge,
   Badge,
@@ -17,7 +18,7 @@ import {
   Spinner,
   Timestamp,
 } from "@/components/ui";
-import type { Assessment } from "@/types";
+import type { AgentRuntime, Assessment } from "@/types";
 
 const MODES = ["passive", "standard", "deep"] as const;
 
@@ -30,6 +31,12 @@ export default function AssessmentsPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+  const settings = useSettings();
+  const [runtimeSel, setRuntimeSel] = useState<AgentRuntime | undefined>();
+  const [model, setModel] = useState("");
+  const configuredRuntime = (settings.data?.config as { llm?: { runtime?: string } } | undefined)?.llm?.runtime;
+  const runtime: AgentRuntime =
+    runtimeSel ?? (configuredRuntime === "claude" || configuredRuntime === "opencode" ? configuredRuntime : "opencode");
   const [form, setForm] = useState<{ program: string; name: string; objective: string; mode: (typeof MODES)[number]; runMode: "auto" | "manual"; agents: string[]; confirm: boolean }>({
     program: "",
     name: "",
@@ -61,6 +68,8 @@ export default function AssessmentsPage() {
         objective: form.objective.trim() || form.name,
         mode: form.mode,
         runMode: form.runMode,
+        runtime,
+        model: model.trim() || undefined,
         agents,
         confirmAuthorization: true,
       });
@@ -78,7 +87,7 @@ export default function AssessmentsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Assessments"
-        description="An assessment is a recorded, scoped LLM agent run via claude.sh. It only starts when the program is authorized."
+        description="An assessment is a recorded, scoped LLM agent run on the runtime you pick (OpenCode or Claude Code). It only starts when the program is authorized."
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setOpen((v) => !v)}>
             {open ? "Close form" : "New assessment"}
@@ -144,6 +153,16 @@ export default function AssessmentsPage() {
                   placeholder="Review the authorized surface and record verified findings in the ARTEX graph."
                 />
               </Field>
+              <RuntimePicker
+                idPrefix="assessment"
+                runtime={runtime}
+                onRuntimeChange={(next) => {
+                  setRuntimeSel(next);
+                  setModel("");
+                }}
+                model={model}
+                onModelChange={setModel}
+              />
               <div className="md:col-span-2">
                 <p className="label">Agents</p>
                 <div className="flex flex-wrap gap-2">
@@ -158,7 +177,7 @@ export default function AssessmentsPage() {
                         className={`badge ${
                           selected ? "border-accent/50 bg-[var(--accent-soft)] text-accent" : ""
                         }`}
-                        title="Runs as an LLM agent via claude.sh"
+                        title={`Runs on ${runtimeLabel(runtime)}`}
                       >
                         {agent.name}
                       </button>
@@ -166,7 +185,7 @@ export default function AssessmentsPage() {
                   })}
                 </div>
                 <p className="mt-2 text-xs text-dim">
-                  Leave empty for the mode default. Each selected agent runs as its own headless Claude Code session through claude.sh and writes results to the ARTEX graph.
+                  Leave empty for the mode default. Each selected agent runs as its own headless session on the selected runtime ({runtimeLabel(runtime)}) and writes results to the ARTEX graph.
                 </p>
               </div>
               <label className="flex items-start gap-2 text-sm text-muted md:col-span-2">
@@ -218,6 +237,7 @@ export default function AssessmentsPage() {
                   <th>Name</th>
                   <th>Program</th>
                   <th>Mode</th>
+                  <th>Runtime / model</th>
                   <th>Status</th>
                   <th>Agents</th>
                   <th>Created</th>
@@ -231,6 +251,10 @@ export default function AssessmentsPage() {
                     </td>
                     <td><span className="font-mono text-xs text-muted">{assessment.program}</span></td>
                     <td className="text-xs text-muted">{assessment.mode}</td>
+                    <td className="text-xs text-muted">
+                      {runtimeLabel(assessment.runtime === "claude" ? "claude" : "opencode")}
+                      {assessment.model ? <span className="block font-mono text-[11px] text-dim">{assessment.model}</span> : null}
+                    </td>
                     <td><AssessmentStatusBadge status={assessment.status} /></td>
                     <td>
                       <div className="flex flex-wrap gap-1">

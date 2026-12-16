@@ -12,10 +12,10 @@ help: ## List available targets
 install: ## Install optional dependencies (engine is stdlib-only; these are convenience)
 	$(PYTHON) -m pip install -r requirements.txt || true
 
-sync: ## Regenerate native OpenCode agents from agents/
+sync: ## Regenerate OpenCode + Claude agents from agents/
 	$(PYTHON) scripts/sync_agents.py
 
-sync-check: ## Fail if .opencode/agents/ is stale
+sync-check: ## Fail if .opencode/agents/ or .claude/agents/ is stale
 	$(PYTHON) scripts/sync_agents.py --check
 
 test: test-python test-ts ## Run the full test suite

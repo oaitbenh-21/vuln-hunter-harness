@@ -39,6 +39,13 @@ export const assessmentCreateSchema = z.object({
   agents: z.array(z.string().trim().min(1).max(60)).min(1).max(12),
   mode: z.enum(["passive", "standard", "deep"]).default("passive"),
   runMode: z.enum(["auto", "manual"]).default("auto"),
+  runtime: z.enum(["opencode", "claude"]).optional(),
+  model: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._\-/:[\]@+]*$/, "Model id cannot contain spaces")
+    .optional(),
   confirmAuthorization: z.literal(true, {
     message: "You must confirm authorization before launching an assessment",
   }),
@@ -81,6 +88,8 @@ export const settingsUpdateSchema = z.object({
       base_url: z.string().trim().max(500).optional(),
       api_key: z.string().trim().max(500).optional(),
       model: z.string().trim().min(1).max(200).optional(),
+      runtime: z.enum(["opencode", "claude"]).optional(),
+      opencode_model: z.string().trim().min(1).max(200).optional(),
     })
     .optional(),
 });

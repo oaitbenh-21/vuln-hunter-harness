@@ -139,6 +139,8 @@ export interface Program {
   findingCount?: number;
 }
 
+export type AgentRuntime = "opencode" | "claude";
+
 export interface Assessment {
   id: string;
   program: string;
@@ -148,6 +150,10 @@ export interface Assessment {
   agents: string[];
   mode: "passive" | "standard" | "deep";
   runMode: "auto" | "manual";
+  /** LLM runtime chosen for this run: OpenCode or Claude Code (models/claude_local). */
+  runtime: AgentRuntime;
+  /** Model id for the chosen runtime (provider/model for OpenCode, bare id for Claude). */
+  model?: string;
   status: "draft" | "running" | "awaiting_approval" | "completed" | "failed" | "cancelled";
   createdAt: string;
   startedAt: string | null;
@@ -179,7 +185,9 @@ export interface AgentInfo {
   tasksTotal: number;
   tasks: AgentTask[];
   findings: number;
+  /** Effective default runtime label, e.g. "opencode" or "models/claude_local". Every agent can run on either runtime. */
   runtime?: string;
+  runtimes?: string[];
   engine?: string[];
 }
 

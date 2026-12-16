@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiMutate, ApiClientError } from "@/lib/client/api";
 import { useAssessment, useAssessmentAction } from "@/hooks/use-api";
+import { runtimeLabel } from "@/components/runtime-picker";
 import {
   AssessmentStatusBadge,
   EmptyState,
@@ -92,7 +93,8 @@ export default function AssessmentDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <Panel title="Run">
           <p className="mb-3 text-xs text-muted">
-            LLM runtime: headless Claude Code via <span className="font-mono">./claude.sh</span>
+            LLM runtime: {runtimeLabel(assessment.runtime === "claude" ? "claude" : "opencode")}
+            {assessment.model ? <> · model <span className="font-mono">{assessment.model}</span></> : null}
             {" · "}{assessment.runMode === "manual" ? "manual approval" : "auto"}
           </p>
           {assessment.objective ? (
@@ -104,6 +106,14 @@ export default function AssessmentDetailPage() {
             <div>
               <dt className="text-xs text-muted">Identifier</dt>
               <dd className="break-all font-mono text-xs">{assessment.id}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Runtime</dt>
+              <dd className="text-xs">{runtimeLabel(assessment.runtime === "claude" ? "claude" : "opencode")}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Model</dt>
+              <dd className="font-mono text-xs">{assessment.model ?? "runtime default"}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Last command</dt>
@@ -142,7 +152,7 @@ export default function AssessmentDetailPage() {
           {assessment.summary ? (
             <pre className="code max-h-80">{assessment.summary}</pre>
           ) : (
-            <EmptyState title="No steps yet" description="Start the assessment to run its LLM agents via claude.sh." />
+            <EmptyState title="No steps yet" description={`Start the assessment to run its LLM agents on ${runtimeLabel(assessment.runtime === "claude" ? "claude" : "opencode")}.`} />
           )}
         </Panel>
       </div>

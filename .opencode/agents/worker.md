@@ -68,8 +68,10 @@ return.
    `artex_get_intent_context` for your intent. Read the program's `scope` and
    `rules` via `vh_scope show` when needed.
 2. **Explore within the intent.** Use the guarded engine. Check existing assets and
-   facts first to avoid re-testing what is already settled. Use
-   `wordlists/api.txt` for API/content discovery where appropriate.
+   facts first to avoid re-testing what is already settled. Read
+   `programs/<target>/challenges.md` (endpoint → technique map) when it exists, and
+   the matching file under `wordlists/payloads/` for the class you are testing. Use
+   `wordlists/api/api-paths.txt` for API/content discovery where appropriate.
 3. **Write back only the delta, as you go:**
    - New asset/endpoint/fingerprint/service → `artex_insert_assets` (asset graph).
    - Exploration conclusion → `artex_record_fact` with `intent_id`, declaring

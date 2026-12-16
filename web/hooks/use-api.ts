@@ -125,6 +125,24 @@ export function useAgents() {
   });
 }
 
+export interface RuntimeModelsResponse {
+  runtime: "opencode" | "claude";
+  models: string[];
+  current?: string;
+  installed: boolean;
+  defaultRuntime: "opencode" | "claude";
+  /** OpenCode only: grouped models.dev catalog (free / Gemini / Codex). */
+  catalog?: import("@/lib/engine/agent-runner").ModelCatalogGroups;
+}
+
+export function useRuntimeModels(runtime: "opencode" | "claude") {
+  return useQuery({
+    queryKey: ["runtime-models", runtime],
+    queryFn: () => apiGet<RuntimeModelsResponse>(`/api/agents/models?runtime=${runtime}`),
+    staleTime: 60_000,
+  });
+}
+
 export function useTools() {
   return useQuery({
     queryKey: ["tools"],

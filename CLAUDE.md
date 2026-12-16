@@ -85,12 +85,26 @@ make build        # cd web && npm run build
 Python tests live in `tests/test_*.py` (stdlib `unittest`, no dependencies);
 TypeScript tests live in `web/tests/*.test.ts` (`node:test` via tsx).
 
-## LLM agent runtime (`claude.sh`)
+## LLM agent runtime (OpenCode or Claude Code)
 
-The web dashboard runs assessments and dashboard-initiated agents as headless
-Claude Code sessions through `./claude.sh` (`--print --agent <name>`). The
-process launches `claude` with the project agents from `.claude/agents/`. In that
-runtime:
+The web dashboard runs assessments and dashboard-initiated agents headlessly on
+the operator-selected runtime — **OpenCode** (`opencode run --agent <name>`) or
+**Claude Code** (`./models/claude_local --print --agent <name>`). The choice is made per
+run in the dashboard model/runtime picker (Overview quick-run, New assessment),
+with a persistent default in Settings (`llm.runtime` in `config/local.json`,
+fallback `VULNHUNTER_AGENT_RUNTIME` env, then `opencode`). Claude is no longer
+the hard-coded default. Models are likewise per-runtime: OpenCode takes a
+`provider/model` id (`llm.opencode_model` default), Claude a bare id
+(`llm.model` default, passed via `ANTHROPIC_MODEL` to `models/claude_local`).
+The Claude launcher loads the repository harness (`.claude/settings.json`,
+`CLAUDE.md`, `.claude/agents/`, `.claude/skills/`) via `--setting-sources
+project,local` from the repo root.
+
+Every spec in `agents/` is synced to **both** agent trees by
+`scripts/sync_agents.py` (`make sync`): OpenCode reads `.opencode/agents/`
+(with native `artex_*`/`vh_*` tools), Claude reads `.claude/agents/`.
+
+In the Claude runtime:
 
 - Invoke ARTEX graph tools via Bash:
   `python3 scripts/vh artex <tool> --program <slug> --agent <name> --args '<json>'`

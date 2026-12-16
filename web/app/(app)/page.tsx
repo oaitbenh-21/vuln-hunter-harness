@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAssessmentAction, useAgents, useCreateAssessment, useOverview, usePrograms, useStrategies } from "@/hooks/use-api";
+import { useAssessmentAction, useAgents, useCreateAssessment, useOverview, usePrograms, useSettings, useStrategies } from "@/hooks/use-api";
+import { RuntimePicker, runtimeLabel } from "@/components/runtime-picker";
 import { ApiClientError } from "@/lib/client/api";
 import { Boxes, Crosshair, ShieldAlert, ClipboardCheck, Plus, RefreshCw } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import {
   Timestamp,
 } from "@/components/ui";
 import { SeverityChart, TaskProgressChart } from "@/components/charts/overview-charts";
+import type { AgentRuntime } from "@/types";
 
 export default function OverviewPage() {
   const { data, error, isLoading, isFetching, refetch } = useOverview();
@@ -35,6 +37,12 @@ export default function OverviewPage() {
   const [llmConfirm, setLlmConfirm] = useState(false);
   const [llmManual, setLlmManual] = useState(false);
   const [llmError, setLlmError] = useState("");
+  const settings = useSettings();
+  const [llmRuntimeSel, setLlmRuntimeSel] = useState<AgentRuntime | undefined>();
+  const [llmModel, setLlmModel] = useState("");
+  const configuredRuntime = (settings.data?.config as { llm?: { runtime?: string } } | undefined)?.llm?.runtime;
+  const llmRuntime: AgentRuntime =
+    llmRuntimeSel ?? (configuredRuntime === "claude" || configuredRuntime === "opencode" ? configuredRuntime : "opencode");
 
   const severity = data?.severity;
   const total = severity ? Object.values(severity).reduce((a,b) => a+b,0) : 0;
@@ -54,6 +62,8 @@ export default function OverviewPage() {
         agents: [llmAgent],
         mode: "standard",
         runMode: llmManual ? "manual" : "auto",
+        runtime: llmRuntime,
+        model: llmModel.trim() || undefined,
         confirmAuthorization: true,
       });
       await assessmentAction.mutateAsync({ id: assessment.id, action: "start" });
@@ -90,7 +100,7 @@ export default function OverviewPage() {
             <Link href="/findings"><span><ShieldAlert size={16}/>Findings</span><strong>{total}</strong><small>{data.metrics.candidateFindings} to review</small></Link>
           </div>
 
-          <Panel title="Run LLM agent" action={<span className="tag">claude.sh</span>}>
+          <Panel title="Run LLM agent" action={<span className="tag">{runtimeLabel(llmRuntime)}{llmModel.trim() ? ` · ${llmModel.trim()}` : ""}</span>}>
             {authorizedPrograms.length === 0 ? (
               <p className="text-sm text-muted">
                 Mark a program authorized first. The LLM runner refuses to start otherwise.
@@ -133,6 +143,16 @@ export default function OverviewPage() {
                     placeholder="Assess the authorized surface and record verified findings"
                   />
                 </Field>
+                <RuntimePicker
+                  idPrefix="llm"
+                  runtime={llmRuntime}
+                  onRuntimeChange={(runtime) => {
+                    setLlmRuntimeSel(runtime);
+                    setLlmModel("");
+                  }}
+                  model={llmModel}
+                  onModelChange={setLlmModel}
+                />
                 <label className="flex items-start gap-2 text-sm text-muted md:col-span-3">
                   <input
                     type="checkbox"

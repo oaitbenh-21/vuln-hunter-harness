@@ -48,17 +48,17 @@ export async function listIntegrations(): Promise<Integration[]> {
   });
 
   const claudeBin = installed("claude");
-  const claudeSh = existsSync(path.join(ROOT, "claude.sh"));
+  const claudeLocal = existsSync(path.join(ROOT, "models", "claude_local"));
   out.push({
     name: "Claude Code LLM runtime",
     type: "llm",
-    configured: claudeBin && claudeSh,
-    enabled: claudeBin && claudeSh,
-    status: claudeBin && claudeSh ? "connected" : "error",
-    detail: claudeBin && claudeSh
-      ? "LLM agent runs use ./claude.sh (headless Claude Code) with the agents in agents/."
-      : !claudeSh
-        ? "claude.sh not found in the project root."
+    configured: claudeBin && claudeLocal,
+    enabled: claudeBin && claudeLocal,
+    status: claudeBin && claudeLocal ? "connected" : "error",
+    detail: claudeBin && claudeLocal
+      ? "Available when the Claude runtime is selected: ./models/claude_local (headless Claude Code) runs the agents in agents/ (synced to .claude/agents/) with the full project + local harness."
+      : !claudeLocal
+        ? "models/claude_local not found in the project."
         : "claude binary not found on PATH.",
   });
 

@@ -4,7 +4,17 @@ import { readJson, writeJsonAtomic } from "./json";
 import { redact } from "./redact";
 import { getProgram } from "./programs";
 import { recordActivity } from "./activity";
-import { AgentRunnerError, assertKnownAgent, runClaudeAgent } from "./agent-runner";
+import {
+  AgentRunnerError,
+  RUNTIME_LABEL,
+  assertKnownAgent,
+  describeRuntimeCommand,
+  normalizeRuntime,
+  resolveRuntime,
+  runAgent,
+  validateModelId,
+} from "./agent-runner";
+import { defaultModelForRuntime, getRuntimeDefaults } from "./settings";
 import type { Assessment, Program } from "@/types";
 import type { AssessmentCreateInput } from "@/lib/schemas";
 
@@ -77,6 +87,9 @@ export function createAssessment(input: AssessmentCreateInput): Promise<Assessme
     }
     const target = input.program;
     const objective = input.objective?.trim() || `Run a ${input.mode} authorized assessment of ${input.program}.`;
+    const defaults = await getRuntimeDefaults();
+    const runtime = resolveRuntime(input.runtime, defaults.runtime);
+    const model = validateModelId(input.model) ?? defaultModelForRuntime(runtime, defaults);
     const assessment: Assessment = {
       id: randomUUID(),
       program: input.program,
@@ -86,11 +99,13 @@ export function createAssessment(input: AssessmentCreateInput): Promise<Assessme
       agents: validatedAgents,
       mode: input.mode,
       runMode: input.runMode ?? "auto",
+      runtime,
+      ...(model ? { model } : {}),
       status: "draft",
       createdAt: now,
       startedAt: null,
       finishedAt: null,
-      command: `./claude.sh --print --agent ${validatedAgents[0]}`,
+      command: describeRuntimeCommand(runtime, validatedAgents[0]!, model),
       exitCode: null,
       summary: "Assessment created. LLM agents not started.",
       output: "",
@@ -103,7 +118,7 @@ export function createAssessment(input: AssessmentCreateInput): Promise<Assessme
       target,
       assessmentId: assessment.id,
       result: "ok",
-      metadata: { mode: input.mode, agents: validatedAgents, runtime: "claude.sh" },
+      metadata: { mode: input.mode, agents: validatedAgents, runtime, model },
     });
     return assessment;
   });
@@ -132,7 +147,12 @@ export async function deleteAssessment(id: string): Promise<void> {
   });
 }
 
+function assessmentRuntime(assessment: Assessment): Assessment["runtime"] {
+  return normalizeRuntime(assessment.runtime) ?? "opencode";
+}
+
 function buildAgentPrompt(agent: string, assessment: Assessment, program: Program): string {
+  const runtime = assessmentRuntime(assessment);
   const scope = {
     inScope: program.inScope,
     outOfScope: program.outOfScope,
@@ -142,9 +162,14 @@ function buildAgentPrompt(agent: string, assessment: Assessment, program: Progra
     concurrency: program.concurrency,
     maxRequestsPerMinute: program.maxRequestsPerMinute,
   };
+  const runtimeLine =
+    runtime === "claude"
+      ? "Runtime: headless Claude Code launched through ./models/claude_local from the repository root (loads the full project + local harness). Invoke engine/graph operations through Bash: python3 scripts/vh ..."
+      : "Runtime: headless OpenCode (`opencode run --agent ...`) from the repository root. Your artex_*/vh_* tools are available natively; the guarded engine also runs via Bash: python3 scripts/vh ...";
   return [
     `You are running as the "${agent}" agent for VulnHunter.`,
-    "Runtime: headless Claude Code launched through ./claude.sh from the repository root.",
+    runtimeLine,
+    assessment.model ? `Model: ${assessment.model}` : "Model: runtime default.",
     `Program: ${program.name} (slug: ${program.slug})`,
     "Authorization: confirmed by the operator; the program is authorized.",
     `Assessment: ${assessment.name}`,
@@ -163,8 +188,12 @@ function buildAgentPrompt(agent: string, assessment: Assessment, program: Progra
     "- Redact secrets, cookies, tokens and personal data from recorded evidence and output.",
     "- You run non-interactively (headless `--print`): you cannot ask the operator questions or wait for a reply mid-run.",
     "- If you hit a decision you cannot make within scope, record it in your final summary as a question/blocker and continue with your best in-scope judgment — do not stall or end your turn just to ask.",
-    "- Only the allowlisted tools are available (Read, Glob, Grep, Write, Edit, TodoWrite, Bash `python3 scripts/vh:*`); any other tool or Bash command is auto-denied without consulting anyone.",
-    `- Follow your canonical contract in agents/${agent}.md and your wrapper in .claude/agents/${agent}.md.`,
+    runtime === "claude"
+      ? "- Only the allowlisted tools are available (Read, Glob, Grep, Write, Edit, TodoWrite, Bash `python3 scripts/vh:*`); any other tool or Bash command is auto-denied without consulting anyone."
+      : "- Your agent frontmatter tool allow-list governs which tools are available; permissions not explicitly denied are auto-approved for this unattended run.",
+    runtime === "claude"
+      ? `- Follow your canonical contract in agents/${agent}.md and your wrapper in .claude/agents/${agent}.md.`
+      : `- Follow your canonical contract in agents/${agent}.md and your spec in .opencode/agents/${agent}.md.`,
     "",
     "Return a concise summary of what you did, which facts/findings you recorded, and any blockers.",
   ].join("\n");
@@ -190,7 +219,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
     startedAt,
     finishedAt: null,
     exitCode: null,
-    summary: "Assessment started with Claude Code LLM agents (claude.sh).",
+    summary: `Assessment started with ${RUNTIME_LABEL[assessmentRuntime(assessment)]} LLM agents${assessment.model ? ` (model: ${assessment.model})` : ""}.`,
     output: "",
   });
   await recordActivity({
@@ -199,7 +228,7 @@ export async function startAssessment(id: string, actor: string): Promise<Assess
     target: assessment.target,
     assessmentId: id,
     result: "ok",
-    metadata: { mode: assessment.mode, agents: assessment.agents, runtime: "claude.sh" },
+    metadata: { mode: assessment.mode, agents: assessment.agents, runtime: assessmentRuntime(assessment), model: assessment.model },
   });
 
   void execute(id, assessment, state, actor).catch(async (error: unknown) => {
@@ -233,7 +262,11 @@ async function execute(
   if (!program) throw new Error("Program not found");
   if (!program.authorized) throw new Error("Program is not authorized. Confirm written permission before running.");
 
-  const lines: string[] = [`[llm] runtime: ./claude.sh (Claude Code, agent per step)`];
+  const runtime = assessmentRuntime(assessment);
+  const model = validateModelId(assessment.model);
+  const lines: string[] = [
+    `[llm] runtime: ${RUNTIME_LABEL[runtime]}${model ? ` (model: ${model})` : ""} (agent per step)`,
+  ];
   const outputs: string[] = [];
   let failures = 0;
 
@@ -246,7 +279,7 @@ async function execute(
       await patch(id, {
         status: "awaiting_approval",
         summary: lines.join("\n"),
-        command: `./claude.sh --print --agent ${agent}`,
+        command: describeRuntimeCommand(runtime, agent, model),
       });
       await gate;
       if (state.cancelled || state.controller.signal.aborted) break;
@@ -258,13 +291,15 @@ async function execute(
     lines.push(`[run] ${agent}: ${label}`);
     await patch(id, {
       summary: lines.join("\n"),
-      command: `./claude.sh --print --agent ${agent}`,
+      command: describeRuntimeCommand(runtime, agent, model),
     });
     let result;
     try {
-      result = await runClaudeAgent({
+      result = await runAgent({
         agent,
         prompt: buildAgentPrompt(agent, assessment, program),
+        runtime,
+        model,
         signal: state.controller.signal,
       });
     } catch (error) {
@@ -320,7 +355,7 @@ async function execute(
     target: assessment.target,
     assessmentId: id,
     result: status,
-    metadata: { failures, runtime: "claude.sh" },
+    metadata: { failures, runtime, model },
   });
 }
 

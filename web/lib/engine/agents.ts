@@ -4,6 +4,7 @@ import { listDir, readJson, readText } from "./json";
 import { parseFrontmatter } from "./frontmatter";
 import { listFindings } from "./findings";
 import { listAssessments } from "./assessments";
+import { getRuntimeDefaults } from "./settings";
 import type { AgentInfo, PlanTask } from "@/types";
 
 export const AGENT_ENGINE: Record<string, string[]> = {
@@ -65,6 +66,10 @@ export async function listAgents(): Promise<AgentInfo[]> {
   const findings = await listFindings();
   const assessments = await listAssessments();
   const plans = await listPlans();
+  const runtimeDefaults = await getRuntimeDefaults();
+  // Every spec in agents/ is synced to both runtimes; `runtime` reports the
+  // configured default, `runtimes` the full choice available per run.
+  const defaultRuntimeLabel = runtimeDefaults.runtime === "claude" ? "models/claude_local" : "opencode";
 
   const tasksByAgent = new Map<string, PlanTask[]>();
   for (const plan of plans) {
@@ -106,7 +111,8 @@ export async function listAgents(): Promise<AgentInfo[]> {
         command: t.command,
       })),
       findings: findings.filter((f) => (f.agent || "") === name).length,
-      runtime: "claude.sh",
+      runtime: defaultRuntimeLabel,
+      runtimes: ["opencode", "models/claude_local"],
       engine: AGENT_ENGINE[name] ?? [],
     });
   }

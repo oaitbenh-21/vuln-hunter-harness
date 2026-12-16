@@ -14,6 +14,8 @@ export interface EngineStatus {
   node: string;
   opencode: string;
   opencodeVersion: string;
+  claude: string;
+  claudeVersion: string;
   root: string;
   configPresent: boolean;
   error: string;
@@ -30,11 +32,12 @@ async function run(bin: string, args: string[], timeout = 8000): Promise<string>
 
 export async function getEngineStatus(): Promise<EngineStatus> {
   const python = process.env.VULNHUNTER_PYTHON || "python3";
-  const [versionOut, pythonVersion, node, opencodeVersion] = await Promise.all([
+  const [versionOut, pythonVersion, node, opencodeVersion, claudeVersion] = await Promise.all([
     run(python, ["scripts/vh", "--version"]),
     run(python, ["--version"]),
     run(process.execPath, ["--version"]),
     run("opencode", ["--version"]),
+    run("claude", ["--version"]),
   ]);
   const config = await readJson<Record<string, unknown> | null>(path.join(ROOT, "config", "vulnhunter.json"), null);
   return {
@@ -45,6 +48,8 @@ export async function getEngineStatus(): Promise<EngineStatus> {
     node,
     opencode: "opencode",
     opencodeVersion: opencodeVersion || "not found",
+    claude: "claude",
+    claudeVersion: claudeVersion || "not found",
     root: ROOT,
     configPresent: config !== null,
     error: versionOut ? "" : "Engine did not respond. Check the Python environment and scripts/vh.",

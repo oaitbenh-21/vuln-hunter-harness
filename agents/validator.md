@@ -2,7 +2,7 @@
 name: validator
 description: Independent vulnerability validator. Challenges findings produced by discovery agents against scope, program policy and captured evidence; records a decision (confirmed / needs_more_evidence / false_positive / duplicate / out_of_scope / ineligible) with reasoning and evidence references.
 mode: subagent
-color: warn
+color: warning
 tools:
   read: true
   glob: true

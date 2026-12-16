@@ -24,14 +24,29 @@
     "global_concurrency": 3
   },
   "recon": {
-    "providers": ["subfinder", "assetfinder", "amass"],
+    "providers": [
+      "subfinder",
+      "assetfinder",
+      "amass"
+    ],
     "passive_only": true,
     "probe_http": true
   },
   "dirfinder": {
     "wordlist": "wordlists/directories.txt",
-    "extensions": [""],
-    "status_allow": [200, 204, 301, 302, 307, 401, 403, 405],
+    "extensions": [
+      ""
+    ],
+    "status_allow": [
+      200,
+      204,
+      301,
+      302,
+      307,
+      401,
+      403,
+      405
+    ],
     "exclude_lengths": [],
     "concurrency": 3,
     "max_urls": 2000,
@@ -50,7 +65,13 @@
     ]
   },
   "graphql": {
-    "endpoints": ["/graphql", "/api/graphql", "/v1/graphql", "/query", "/gql"],
+    "endpoints": [
+      "/graphql",
+      "/api/graphql",
+      "/v1/graphql",
+      "/query",
+      "/gql"
+    ],
     "max_depth": 5
   }
 }

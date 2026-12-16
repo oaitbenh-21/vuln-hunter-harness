@@ -1,0 +1,67 @@
+
+#!/usr/bin/env zsh
+
+set -e
+
+CONFIG_DIR="$HOME/.config/opencode"
+CONFIG_FILE="$CONFIG_DIR/opencode.json"
+ENV_FILE="$HOME/.zshrc"
+
+echo "=== OpenCode Anthropic Setup ==="
+
+# Check dependencies
+if ! command -v opencode >/dev/null 2>&1; then
+    echo "Error: OpenCode is not installed."
+    exit 1
+fi
+
+mkdir -p "$CONFIG_DIR"
+
+# Backup existing configuration
+if [[ -f "$CONFIG_FILE" ]]; then
+    cp "$CONFIG_FILE" "$CONFIG_FILE.backup.$(date +%Y%m%d%H%M%S)"
+fi
+
+# Configure Anthropic provider
+cat > "$CONFIG_FILE" <<'EOF'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "anthropic": {
+      "options": {
+        "baseURL": "https://api.anthropic.com"
+      }
+    }
+  },
+  "model": "anthropic/claude-sonnet-4-5"
+}
+EOF
+
+# Configure API key if not already present
+if ! grep -q 'ANTHROPIC_API_KEY=' "$ENV_FILE" 2>/dev/null; then
+    echo ""
+    read -s "API_KEY?Enter your Anthropic API key: "
+    echo
+
+    if [[ -z "$API_KEY" ]]; then
+        echo "Error: API key cannot be empty."
+        exit 1
+    fi
+
+    echo "export ANTHROPIC_API_KEY='$API_KEY'" >> "$ENV_FILE"
+    export ANTHROPIC_API_KEY="$API_KEY"
+else
+    echo "ANTHROPIC_API_KEY already configured in ~/.zshrc"
+    source "$ENV_FILE"
+fi
+
+echo ""
+echo "Configuration completed!"
+echo "Config: $CONFIG_FILE"
+echo ""
+echo "Run:"
+echo "  source ~/.zshrc"
+echo "  opencode"
+echo ""
+echo "Inside OpenCode, run /models to verify."
+

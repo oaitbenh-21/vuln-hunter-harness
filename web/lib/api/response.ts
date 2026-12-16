@@ -34,7 +34,9 @@ export function fromError(error: unknown): NextResponse {
     return fail("invalid_identifier", "Invalid identifier", 400);
   }
   if (/Unknown agent|Invalid agent name|Agent prompt/i.test(message)) return fail("invalid_agent", message, 400);
-  if (/claude\.sh is missing/i.test(message)) return fail("llm_unavailable", message, 503);
+  if (/claude\.sh is missing|opencode binary not found|claude binary not found|Invalid model/i.test(message)) {
+    return /Invalid model/i.test(message) ? fail("invalid_model", message, 400) : fail("llm_unavailable", message, 503);
+  }
   if (/not found/i.test(message)) return fail("not_found", message, 404);
   if (/already exists/i.test(message)) return fail("conflict", message, 409);
   if (/not authorized/i.test(message)) return fail("unauthorized_program", message, 403);
