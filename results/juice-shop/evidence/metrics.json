@@ -1,0 +1,16 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/metrics"
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
+   "Date": "Wed, 16 Dec 2026 18:28:30 GMT",
+   "Connection": "close",
+   "Content-Length": "26473"
+  },
+  "body": "# HELP juiceshop_llm_input_tokens_total Number of total input tokens processed\n# TYPE juiceshop_llm_input_tokens_total counter\njuiceshop_llm_input_tokens_total{app=\"juiceshop\"} 0\n\n# HELP juiceshop_llm_input_tokens Number of input tokens processed\n# TYPE juiceshop_llm_input_tokens counter\n\n# HELP juiceshop_llm_output_tokens_total Number of total output tokens processed\n# TYPE juiceshop_llm_output_tokens_total counter\njuiceshop_llm_output_tokens_total{app=\"juiceshop\"} 0\n\n# HELP juiceshop_llm_output_tokens Number of output tokens processed\n# TYPE juiceshop_llm_output_tokens counter\n\n# HELP juiceshop_llm_tool_calls_total Number of tool calls made\n# TYPE juiceshop_llm_tool_calls_total counter\n\n# HELP file_uploads_count Total number of successful file uploads grouped by file type.\n# TYPE file_uploads_count counter\n\n# HELP file_upload_errors Total number of failed file uploads grouped by file type.\n# TYPE file_upload_errors counter\n\n# HELP http_requests_count Total HTTP request count grouped by status code.\n# TYPE http_requests_count counter\nhttp_requests_count{status_code=\"2XX\",app=\"juiceshop\"} 206\nhttp_requests_count{status_code=\"3XX\",app=\"juiceshop\"} 61\nhttp_requests_count{status_code="
+ }
+}

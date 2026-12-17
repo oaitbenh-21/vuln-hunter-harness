@@ -1,0 +1,22 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/rest/track-order/1%27%20OR%201=1--"
+ },
+ "response": {
+  "status": 500,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Content-Type": "text/html; charset=utf-8",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:32:32 GMT",
+   "Connection": "close",
+   "Transfer-Encoding": "chunked"
+  },
+  "body": "<html>\n  <head>\n    <meta charset='utf-8'> \n    <title>SyntaxError: Unexpected identifier &#39;OR&#39;</title>\n    <style>* {\n  margin: 0;\n  padding: 0;\n  outline: 0;\n}\n\nbody {\n  padding: 80px 100px;\n  font: 13px \"Helvetica Neue\", \"Lucida Grande\", \"Arial\";\n  background: #ECE9E9 -webkit-gradient(linear, 0% 0%, 0% 100%, from(#fff), to(#ECE9E9));\n  background: #ECE9E9 -moz-linear-gradient(top, #fff, #ECE9E9);\n  background-repeat: no-repeat;\n  color: #555;\n  -webkit-font-smoothing: antialiased;\n}\nh1, h2 {\n  font-size: 22px;\n  color: #343434;\n}\nh1 em, h2 em {\n  padding: 0 5px;\n  font-weight: normal;\n}\nh1 {\n  font-size: 60px;\n}\nh2 {\n  margin-top: 10px;\n}\nul li {\n  list-style: none;\n}\n#stacktrace {\n  margin-left: 60px;\n}\n</style>\n  </head>\n  <body>\n    <div id=\"wrapper\">\n      <h1>OWASP Juice Shop (Express ^4.22.1)</h1>\n      <h2><em>500</em> SyntaxError: Unexpected identifier &#39;OR&#39;</h2>\n      <ul id=\"stacktrace\"><li> &nbsp; &nbsp;at Function (&lt;anonymous&gt;)</li><li> &nbsp; &nbsp;at Object.$where (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/DocumentMatcher.js:419:23)</li><li> &nbsp; &nbsp;at /home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/DocumentMatcher.js:211:46</li><li> &nbsp; &nbsp;at fastForEachObject (/home/oaitbenh/Videos/juice-shop/node_modules/fast.js/object/forEach.js:21:5)</li><li> &nbsp; &nbsp;at fastForEach (/home/oaitbenh/Videos/juice-shop/node_modules/fast.js/forEach.js:20:12)</li><li> &nbsp; &nbsp;at compileDocumentSelector (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/DocumentMatcher.js:203:25)</li><li> &nbsp; &nbsp;at DocumentMatcher._compileSelector (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/DocumentMatcher.js:153:14)</li><li> &nbsp; &nbsp;at new DocumentMatcher (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/DocumentMatcher.js:103:29)</li><li> &nbsp; &nbsp;at CursorObservable._ensureMatcherSorter (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/Cursor.js:265:23)</li><li> &nbsp; &nbsp;at CursorObservable.Cursor (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/Cursor.js:116:12)</li><li> &nbsp; &nbsp;at CursorObservable (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/CursorObservable.js:67:90)</li><li> &nbsp; &nbsp;at CollectionDelegate.find (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/CollectionDelegate.js:117:14)</li><li> &nbsp; &nbsp;at Collection.find (/home/oaitbenh/Videos/juice-shop/node_modules/marsdb/dist/Collection.js:275:28)</li><li> &nbsp; &nbsp;at /home/oaitbenh/Videos/juice-shop/build/routes/trackOrder.js:50:29</li><li> &nbsp; &nbsp;at Layer.handle [as handle_request] (/home/oaitbenh/Videos/juice-shop/node_modules/express/lib/router/layer.js:95:5)</li><li> &nbsp; &nbsp;at next (/home/oaitbenh/Videos/juice-shop/node_modules/express/lib/router/route.js:149:13)</li></ul>\n    </div>\n  </body>\n</html>\n"
+ }
+}

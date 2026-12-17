@@ -1,0 +1,10 @@
+{
+  "request": "GET https://e-store-theta-coral.vercel.app/admin/products/prod-headphones/edit.rsc",
+  "status": 200,
+  "content_type": "text/x-component",
+  "body_length": 12460,
+  "contains_product_edit_form": true,
+  "action_ids": [
+    "406d099c008c9959f610e695450ad1699949d9e8e7"
+  ]
+}

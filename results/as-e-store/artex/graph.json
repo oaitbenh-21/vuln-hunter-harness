@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "next_id": 27,
+  "created_at": "2026-12-16T17:47:41Z",
+  "updated_at": "2026-12-16T18:12:21Z",
+  "goals": [
+    {
+      "id": 1,
+      "text": "Map the attack surface of https://e-store-theta-coral.vercel.app/ (pages, JS bundles, API endpoints, parameters, third-party services) via the guarded engine",
+      "vulnclass": "recon",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-16T17:47:41Z",
+      "updated_at": "2026-12-16T17:47:41Z"
+    },
+    {
+      "id": 2,
+      "text": "Identify and verify at least one exploitable security vulnerability on the in-scope target with reproducible PoC evidence and measured impact",
+      "vulnclass": "web",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-16T17:47:41Z",
+      "updated_at": "2026-12-16T17:47:41Z"
+    }
+  ],
+  "intents": [],
+  "facts": [
+    {
+      "id": 12,
+      "summary": "Souq store on Next.js/Vercel exposes demo admin and customer credentials directly on /login page and references private/users.json",
+      "detail": "Root page 200 via guarded engine. Headers: Server Vercel, X-Powered-By Next.js, HSTS present, Cache-Control private no-store. Links: /products, /categories, /cart, /login, product detail pages. Login page (/login, 200) contains a \"Demo accounts\" block: Admin / seller admin@store.local · Admin123!, Customer customer@store.local · Customer123!, and note \"Change the hashes in private/users.json before production (see README)\". Login form posts a Next.js server action (multipart, $ACTION_1:0 id 60fac7632af227bed2f6091eebafb4f3fec335f2f2). robots.txt and sitemap.xml return 404.",
+      "evidence": "Demo accounts box: \"Admin / seller: admin@store.local · Admin123!\" / \"Customer: customer@store.local · Customer123!\" / \"Change the hashes in private/users.json before production (see README).\"",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "positive",
+      "observation_scope": {},
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 21,
+      "summary": "Unauthenticated admin pages render and leak full admin RSC payloads via .rsc suffix (HTTP 200) and in the 307 redirect body",
+      "detail": "Unauthenticated GET /admin/products returns HTTP 307 Location /login?next=%2Fadmin, but the response body (34,886 bytes HTML + RSC flight chunks) contains the fully rendered admin product table: all 10 product IDs (prod-headphones…prod-book), names, categories, prices, stock counts, Active status, edit links (/admin/products/prod-*/edit), delete form with server-action ID (e.g. 40426ba9c18f29ddfd1b5cb24a3676a29f6629593d, previously 40938e1e…), and the RSC digest \"NEXT_REDIRECT;replace;/login?next=%2Fadmin;307;\". Appending .rsc (/admin/products.rsc) or sending RSC: 1 with the route returns HTTP 200 text/x-component with the full admin payload and no redirect. Same for /admin.rsc (dashboard metrics), /admin/orders.rsc, /admin/reviews.rsc, /admin/categories.rsc, /admin/products/new.rsc, /admin/products/prod-headphones/edit.rsc — all render admin page content unauthenticated. Orders/reviews currently contain no customer data (0 orders, 0 reviews), so today the leaked non-public data is admin UI/server-action IDs and stock/status fields; the page renders future customer order data unauthenticated as well.",
+      "evidence": "GET /admin/products.rsc -> HTTP 200, Content-Type: text/x-component, X-Matched-Path: /admin/products.rsc, 29,323 bytes; body contains \"Admin products · Souq\", prod-headphones…prod-book, \"899.00 MAD\", \"Active\", action id 40426ba9c18f29ddfd1b5cb24a3676a29f6629593d and \"NEXT_REDIRECT;replace;/login?next=%2Fadmin;307;\". GET /admin/products -> HTTP 307 Location: /login?next=%2Fadmin, body 34,886 bytes containing the same table.",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": 0,
+      "outcome": "positive",
+      "observation_scope": {
+        "host": "e-store-theta-coral.vercel.app",
+        "method": "GET",
+        "path": "/admin/products.rsc plus /admin/products, /admin, /admin/orders.rsc, /admin/reviews.rsc, /admin/categories.rsc, /admin/products/prod-headphones/edit.rsc",
+        "actor": "unauthenticated",
+        "status_code": "200/307"
+      },
+      "created_at": "2026-12-16T18:11:56Z",
+      "updated_at": "2026-12-16T18:11:56Z"
+    },
+    {
+      "id": 22,
+      "summary": "Admin server actions invoked unauthenticated are rejected by in-action auth redirect; no state change observed",
+      "detail": "Leaked admin server-action IDs were invoked unauthenticated. Delete action (40426ba9… and earlier 40938e1e…) on /admin/products with id=nonexistent-probe-id, create action on /admin/products/new with empty fields, edit action on /admin/products/prod-headphones/edit, and category actions on /admin/categories all returned 303/307 redirect to /login?next=%2Fadmin or 409 \"Server Action unavailable.\" / 400 \"Invalid Server Action request.\" when posted to another path. Using RSC JSON wire format still returned X-Action-Redirect: /login?next=%2Fadmin. So action handlers enforce auth via an in-action redirect check; no state change achieved. Nonexistent probe IDs were used to avoid touching real data.",
+      "evidence": "POST $ACTION_ID_40426ba9c18f29ddfd1b5cb24a3676a29f6629593d on /admin/products with id=nonexistent-probe-id -> HTTP 303 Location: /login?next=%2Fadmin. POST same action to /products -> HTTP 409 \"Server Action unavailable.\" Invalid action id -> HTTP 400 \"Invalid Server Action request.\"",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "negative",
+      "observation_scope": {
+        "host": "e-store-theta-coral.vercel.app",
+        "method": "POST",
+        "path": "/admin/products, /admin/products/new, /admin/categories, /admin/products/prod-headphones/edit",
+        "actor": "unauthenticated",
+        "status_code": "303/307/400/409",
+        "untested_dimensions": "no positive state-changing test attempted"
+      },
+      "created_at": "2026-12-16T18:11:56Z",
+      "updated_at": "2026-12-16T18:11:56Z"
+    },
+    {
+      "id": 23,
+      "summary": "Login action for both exposed demo accounts fails with \"Authentication is not configured on the server.\"; no session cookie issued",
+      "detail": "POST to /login with loginAction server action and demo credentials admin@store.local / Admin123! and customer@store.local / Customer123! returns the login page with role=alert \"Authentication is not configured on the server.\" No Set-Cookie session issued. Login action id changed between responses (60fac7632af227bed2f6091eebafb4f3fec335f2f2 -> 606a76104aed2081ba243971e4787c6e6dd66cb7f3), consistent with re-deploy. This blocks authenticated testing of /orders, /account, /checkout, and the review flow.",
+      "evidence": "POST /login with form action ID 60fac7632af227bed2f6091eebafb4f3fec335f2f2, fields email=admin@store.local/password=Admin123! -> HTTP 200 body contains \"Authentication is not configured on the server.\" and no Set-Cookie.",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "negative",
+      "observation_scope": {
+        "host": "e-store-theta-coral.vercel.app",
+        "method": "POST",
+        "path": "/login",
+        "actor": "unauthenticated",
+        "status_code": "200"
+      },
+      "created_at": "2026-12-16T18:11:56Z",
+      "updated_at": "2026-12-16T18:11:56Z"
+    }
+  ],
+  "findings": [
+    {
+      "id": 24,
+      "kind": "finding",
+      "finding_id": "vh-b62fc7a46dcb",
+      "summary": "Unauthenticated access to rendered admin page data via Next.js .rsc route and 307 redirect body",
+      "vulnclass": "broken access control",
+      "severity": "medium",
+      "status": "candidate",
+      "endpoint": "https://e-store-theta-coral.vercel.app/admin/products.rsc",
+      "parameter": "",
+      "confidence": 0.85,
+      "created_at": "2026-12-16T18:12:12Z",
+      "updated_at": "2026-12-16T18:12:12Z",
+      "measured_impact": "7/7 tested admin routes (/admin, /admin/products, /admin/products/new, /admin/products/prod-headphones/edit, /admin/orders, /admin/reviews, /admin/categories) render for an unauthenticated client via the .rsc route; 10/10 products and 3 admin server-action IDs were disclosed. Customer order/review data exposed: 0/0 records (datasets empty at test time).",
+      "proof_basis": "executed-live",
+      "counterevidence": "Server actions invoked unauthenticated return 303/307 redirect to /login or 400/409, so admin mutation is not possible. Orders and reviews datasets are currently empty; no customer PII was present in the leaked payloads. Plain GET without RSC headers returns 307 (redirect works); the bypass is specifically the rendered body of that 307 or the .rsc / RSC request path.",
+      "confidence_rationale": "Directly observed across multiple admin routes and two independent request forms (plain GET /admin/products 307 body; GET /admin/products.rsc 200 RSC body). Reproduced repeatedly. Admin action execution is blocked by in-action auth checks, so impact is limited to page-render/data leak (currently 0 orders and 0 reviews exist)."
+    }
+  ],
+  "hints": [],
+  "assets": [
+    {
+      "id": 7,
+      "type": "host",
+      "value": "https://e-store-theta-coral.vercel.app",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/",
+      "props": {
+        "framework": "Next.js",
+        "server": "Vercel",
+        "title": "Souq"
+      },
+      "notes": "Next.js (App Router, Turbopack) on Vercel; single-store shop 'Souq'; cash on delivery / WhatsApp orders",
+      "source": "worker",
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 8,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/login",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/login",
+      "props": {},
+      "notes": "Login form (Next.js server action). Page publicly shows demo accounts: admin@store.local / Admin123!, customer@store.local / Customer123! and references private/users.json",
+      "source": "worker",
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 9,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/products",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/products",
+      "props": {},
+      "notes": "Product listing; GET search form with parameter 'q'; product detail links /products/<slug>",
+      "source": "worker",
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 10,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/categories",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/categories",
+      "props": {},
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 11,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/cart",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/cart",
+      "props": {},
+      "notes": "Cart page; add to cart via server action",
+      "source": "worker",
+      "created_at": "2026-12-16T17:48:55Z",
+      "updated_at": "2026-12-16T17:48:55Z"
+    },
+    {
+      "id": 13,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/products",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/products",
+      "props": {
+        "auth_response": "307 to /login?next=%2Fadmin",
+        "note": "307 body still contains full rendered admin RSC flight payload"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 14,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/products.rsc",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/products.rsc",
+      "props": {
+        "status": 200,
+        "content_type": "text/x-component",
+        "note": "Next.js RSC suffix bypasses redirect, returns full admin products page payload"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 15,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin",
+      "props": {
+        "status_rsc": 200,
+        "note": "admin dashboard; .rsc returns rendered admin metrics"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 16,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/orders.rsc",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/orders.rsc",
+      "props": {
+        "status": 200,
+        "note": "admin orders page rendered unauthenticated; currently 0 orders"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 17,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/reviews.rsc",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/reviews.rsc",
+      "props": {
+        "status": 200,
+        "note": "admin reviews page rendered unauthenticated; empty"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 18,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/categories.rsc",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/categories.rsc",
+      "props": {
+        "status": 200,
+        "note": "admin categories page rendered unauthenticated with server action ids"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 19,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/admin/products/prod-headphones/edit.rsc",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/admin/products/prod-headphones/edit.rsc",
+      "props": {
+        "status": 200,
+        "note": "admin product edit form rendered unauthenticated"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    },
+    {
+      "id": 20,
+      "type": "endpoint",
+      "value": "https://e-store-theta-coral.vercel.app/api/health",
+      "host": "e-store-theta-coral.vercel.app",
+      "url": "https://e-store-theta-coral.vercel.app/api/health",
+      "props": {
+        "status": 200,
+        "note": "returns backend local-fallback (private/store.json), products:10, categories:6"
+      },
+      "notes": "",
+      "source": "worker",
+      "created_at": "2026-12-16T18:11:41Z",
+      "updated_at": "2026-12-16T18:11:41Z"
+    }
+  ],
+  "hypotheses": [],
+  "coverage": [
+    {
+      "id": 25,
+      "asset_id": 7,
+      "artifact": {
+        "type": "routes_and_parameters",
+        "pages_tested": [
+          "/",
+          "/products",
+          "/products?q=&sort=",
+          "/categories",
+          "/cart",
+          "/login",
+          "/products/<slug>",
+          "/api/health",
+          "/admin",
+          "/admin/products",
+          "/admin/products/new",
+          "/admin/products/prod-headphones/edit",
+          "/admin/orders",
+          "/admin/reviews",
+          "/admin/categories",
+          "/orders",
+          "/account",
+          "/checkout"
+        ],
+        "params_tested": [
+          "q",
+          "sort",
+          "category",
+          "next"
+        ],
+        "findings": "Reflected input in q is HTML-encoded; no XSS/SQLi observed. Admin pages render unauthenticated via .rsc and 307 body (finding vh-b62fc7a46dcb).",
+        "auth": "loginAction fails (Authentication is not configured)"
+      },
+      "notes": "Surface mapping: Next.js App Router (Turbopack) on Vercel; RSC routes; server actions; /api/health JSON; no repo/static private file exposure.",
+      "origin": "worker",
+      "created_at": "2026-12-16T18:12:21Z"
+    },
+    {
+      "id": 26,
+      "asset_id": 13,
+      "artifact": {
+        "type": "wordlist_run",
+        "wordlists": [
+          "probe_priv.txt (14 paths)",
+          "probe_more.txt (23 paths)"
+        ],
+        "results": {
+          "/private/store.json": 404,
+          "/private/users.json": 404,
+          "/api/store|products|orders|users|config|debug|login": 404,
+          "/admin/users|settings|coupons|import|export": 404,
+          "/api/admin/*": 404,
+          "/.git|/.env|/package.json": 404,
+          "/admin/categories": "307/200 leak",
+          "/admin/products/*.rsc": "200"
+        }
+      },
+      "notes": "Path/route enumeration and hidden endpoint probing completed within rate limits.",
+      "origin": "worker",
+      "created_at": "2026-12-16T18:12:21Z"
+    }
+  ],
+  "credentials": [],
+  "constraints": [
+    {
+      "id": 3,
+      "type": "allow",
+      "text": "Only test https://e-store-theta-coral.vercel.app/* (program as-e-store, authorized)",
+      "origin": "mainagent",
+      "created_at": "2026-12-16T17:47:41Z"
+    },
+    {
+      "id": 4,
+      "type": "deny",
+      "text": "No DoS, destructive testing, brute force, credential stuffing, or mass data exfiltration; rate limit 5 rps / 120 rpm",
+      "origin": "mainagent",
+      "created_at": "2026-12-16T17:47:41Z"
+    },
+    {
+      "id": 5,
+      "type": "deny",
+      "text": "All outbound requests via python3 scripts/vh http (guarded engine); no raw curl",
+      "origin": "mainagent",
+      "created_at": "2026-12-16T17:47:41Z"
+    },
+    {
+      "id": 6,
+      "type": "deny",
+      "text": "Never mark findings validated; report only candidate findings with reproducible evidence",
+      "origin": "mainagent",
+      "created_at": "2026-12-16T17:47:41Z"
+    }
+  ],
+  "retests": [],
+  "test_plan": [],
+  "validations": []
+}

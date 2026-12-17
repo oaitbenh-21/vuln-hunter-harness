@@ -1,0 +1,49 @@
+200	9208	https://portal.exoscale.com/register	
+200	7748	https://portal.exoscale.com/login	
+302	329	https://portal.exoscale.com/.well-known/security.txt	
+302	321	https://portal.exoscale.com/clientaccesspolicy.xml	
+302	303	https://portal.exoscale.com/backup.tar.gz	Backup path reachable
+302	301	https://portal.exoscale.com/database.sql	Potentially sensitive file (.sql) reachable
+302	299	https://portal.exoscale.com/.git/HEAD	Exposed .git directory
+302	299	https://portal.exoscale.com/config.json	
+302	299	https://portal.exoscale.com/config.yaml	Potentially sensitive file (.yaml) reachable
+302	299	https://portal.exoscale.com/favicon.ico	
+302	299	https://portal.exoscale.com/phpinfo.php	PHP information disclosure page
+302	299	https://portal.exoscale.com/sitemap.xml	
+302	297	https://portal.exoscale.com/.env.local	Exposed environment file
+302	297	https://portal.exoscale.com/access.log	Potentially sensitive file (.log) reachable
+302	297	https://portal.exoscale.com/api/docs	
+302	297	https://portal.exoscale.com/backup.zip	Backup path reachable
+302	297	https://portal.exoscale.com/config.yml	Potentially sensitive file (.yml) reachable
+302	297	https://portal.exoscale.com/humans.txt	
+302	297	https://portal.exoscale.com/management	
+302	297	https://portal.exoscale.com/robots.txt	
+302	297	https://portal.exoscale.com/swagger-ui	Exposed API documentation (Swagger)
+302	295	https://portal.exoscale.com/dashboard	
+302	295	https://portal.exoscale.com/debug.log	Debug endpoint reachable
+302	295	https://portal.exoscale.com/error.log	Potentially sensitive file (.log) reachable
+302	295	https://portal.exoscale.com/yarn.lock	
+302	293	https://portal.exoscale.com/admin/	Administrative interface reachable
+302	293	https://portal.exoscale.com/api-docs	Exposed API documentation
+302	293	https://portal.exoscale.com/dump.sql	Potential data dump path reachable
+302	293	https://portal.exoscale.com/info.php	
+302	293	https://portal.exoscale.com/site.zip	Potentially sensitive file (.zip) reachable
+302	293	https://portal.exoscale.com/test.php	
+302	291	https://portal.exoscale.com/backups	Backup path reachable
+302	291	https://portal.exoscale.com/console	Management console reachable
+302	291	https://portal.exoscale.com/manager	Application manager interface reachable
+302	291	https://portal.exoscale.com/swagger	Exposed API documentation (Swagger)
+302	291	https://portal.exoscale.com/www.zip	Potentially sensitive file (.zip) reachable
+302	289	https://portal.exoscale.com/api/	
+302	289	https://portal.exoscale.com/backup	Backup path reachable
+302	289	https://portal.exoscale.com/config	
+302	289	https://portal.exoscale.com/db.sql	Potentially sensitive file (.sql) reachable
+302	289	https://portal.exoscale.com/portal	
+302	289	https://portal.exoscale.com/signup	
+302	287	https://portal.exoscale.com/admin	Administrative interface reachable
+302	287	https://portal.exoscale.com/debug	Debug endpoint reachable
+302	285	https://portal.exoscale.com/.env	Exposed environment file
+302	285	https://portal.exoscale.com/docs	
+302	285	https://portal.exoscale.com/logs	
+302	283	https://portal.exoscale.com/api	
+405	153	https://portal.exoscale.com/logout	

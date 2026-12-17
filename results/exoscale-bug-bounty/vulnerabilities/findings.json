@@ -1,0 +1,732 @@
+[
+  {
+    "id": "vh-0117ea7c3fbd",
+    "title": "Exposed .git directory",
+    "category": "exposure",
+    "severity": "high",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/.git/HEAD",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/.git/HEAD` returning HTTP 302 (299 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/.git/HEAD",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 299\nlocation: https://portal.exoscale.com/login?next=%2F.git%2FHEAD%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-b201ccf2f9b9",
+    "title": "Exposed environment file",
+    "category": "exposure",
+    "severity": "high",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/.env.local",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/.env.local` returning HTTP 302 (297 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/.env.local",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 297\nlocation: https://portal.exoscale.com/login?next=%2F.env.local%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/.env",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 285\nlocation: https://portal.exoscale.com/login?next=%2F.env%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-e1563702730d",
+    "title": "Backup path reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/backup.tar.gz",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/backup.tar.gz` returning HTTP 302 (303 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/backup.tar.gz",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 303\nlocation: https://portal.exoscale.com/login?next=%2Fbackup.tar.gz%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/backup.zip",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 297\nlocation: https://portal.exoscale.com/login?next=%2Fbackup.zip%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/backups",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 291\nlocation: https://portal.exoscale.com/login?next=%2Fbackups%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/backup",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 289\nlocation: https://portal.exoscale.com/login?next=%2Fbackup%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-4b15a2350ee8",
+    "title": "PHP information disclosure page",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/phpinfo.php",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/phpinfo.php` returning HTTP 302 (299 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/phpinfo.php",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 299\nlocation: https://portal.exoscale.com/login?next=%2Fphpinfo.php%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-b8203f8164e9",
+    "title": "Potential data dump path reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/dump.sql",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/dump.sql` returning HTTP 302 (293 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/dump.sql",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 293\nlocation: https://portal.exoscale.com/login?next=%2Fdump.sql%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-d82dc75e779b",
+    "title": "Potentially sensitive file (.log) reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/access.log",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/access.log` returning HTTP 302 (297 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/access.log",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 297\nlocation: https://portal.exoscale.com/login?next=%2Faccess.log%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/error.log",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 295\nlocation: https://portal.exoscale.com/login?next=%2Ferror.log%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-7d52e2002e8c",
+    "title": "Potentially sensitive file (.sql) reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/database.sql",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/database.sql` returning HTTP 302 (301 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/database.sql",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 301\nlocation: https://portal.exoscale.com/login?next=%2Fdatabase.sql%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/db.sql",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 289\nlocation: https://portal.exoscale.com/login?next=%2Fdb.sql%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-b9476cd35f9e",
+    "title": "Potentially sensitive file (.yaml) reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/config.yaml",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/config.yaml` returning HTTP 302 (299 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/config.yaml",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 299\nlocation: https://portal.exoscale.com/login?next=%2Fconfig.yaml%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-e0d598dc23dc",
+    "title": "Potentially sensitive file (.yml) reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/config.yml",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/config.yml` returning HTTP 302 (297 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/config.yml",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 297\nlocation: https://portal.exoscale.com/login?next=%2Fconfig.yml%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-29fec7062b71",
+    "title": "Potentially sensitive file (.zip) reachable",
+    "category": "exposure",
+    "severity": "medium",
+    "confidence": 0.6,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/site.zip",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/site.zip` returning HTTP 302 (293 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/site.zip",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 293\nlocation: https://portal.exoscale.com/login?next=%2Fsite.zip%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/www.zip",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 291\nlocation: https://portal.exoscale.com/login?next=%2Fwww.zip%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-28bc7502fb64",
+    "title": "Debug endpoint reachable",
+    "category": "exposure",
+    "severity": "low",
+    "confidence": 0.7,
+    "status": "needs_review",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/debug.log",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/debug.log` returning HTTP 302 (295 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "HEAD https://portal.exoscale.com/debug.log",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 295\nlocation: https://portal.exoscale.com/login?next=%2Fdebug.log%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/debug",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 287\nlocation: https://portal.exoscale.com/login?next=%2Fdebug%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-dfa284a4b064",
+    "title": "Administrative interface reachable",
+    "category": "exposure",
+    "severity": "informational",
+    "confidence": 0.7,
+    "status": "informational",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/admin/",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/admin/` returning HTTP 302 (293 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/admin/",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 293\nlocation: https://portal.exoscale.com/login?next=%2Fadmin%2F%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/admin",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 287\nlocation: https://portal.exoscale.com/login?next=%2Fadmin%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-af10e8476f22",
+    "title": "Application manager interface reachable",
+    "category": "exposure",
+    "severity": "informational",
+    "confidence": 0.7,
+    "status": "informational",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/manager",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/manager` returning HTTP 302 (291 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/manager",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 291\nlocation: https://portal.exoscale.com/login?next=%2Fmanager%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-d63f97eff932",
+    "title": "Exposed API documentation",
+    "category": "exposure",
+    "severity": "informational",
+    "confidence": 0.7,
+    "status": "informational",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/api-docs",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/api-docs` returning HTTP 302 (293 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/api-docs",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 293\nlocation: https://portal.exoscale.com/login?next=%2Fapi-docs%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-1769049f51ed",
+    "title": "Exposed API documentation (Swagger)",
+    "category": "exposure",
+    "severity": "informational",
+    "confidence": 0.7,
+    "status": "informational",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/swagger-ui",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/swagger-ui` returning HTTP 302 (297 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/swagger-ui",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 297\nlocation: https://portal.exoscale.com/login?next=%2Fswagger-ui%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      },
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/swagger",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 291\nlocation: https://portal.exoscale.com/login?next=%2Fswagger%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  },
+  {
+    "id": "vh-6936160f9713",
+    "title": "Management console reachable",
+    "category": "exposure",
+    "severity": "informational",
+    "confidence": 0.7,
+    "status": "informational",
+    "asset": "portal.exoscale.com",
+    "endpoint": "https://portal.exoscale.com/console",
+    "method": "GET",
+    "parameter": "",
+    "description": "Path discovery found `https://portal.exoscale.com/console` returning HTTP 302 (291 bytes, text/html; charset=utf-8).",
+    "impact": "Exposed files or interfaces can leak source code, configuration, credentials or data. This candidate must be reviewed to confirm the content is sensitive and accessible to the assessed identity.",
+    "observed_impact": "",
+    "preconditions": "",
+    "remediation": "Remove the exposed resource from the web root, require authentication, and deny access at the reverse proxy.",
+    "references": [],
+    "reproduction": [],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "Discovery hit",
+        "request": "GET https://portal.exoscale.com/console",
+        "response": "HTTP 302\ncontent-type: text/html; charset=utf-8\ncontent-length: 291\nlocation: https://portal.exoscale.com/login?next=%2Fconsole%3F",
+        "notes": "",
+        "path": "",
+        "captured_at": "2026-12-17T14:12:59Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0.0,
+    "agent": "dir_finder",
+    "tags": [
+      "content-discovery",
+      "exposure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-17T14:12:59Z",
+    "updated_at": "2026-12-17T14:12:59Z"
+  }
+]

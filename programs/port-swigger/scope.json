@@ -1,0 +1,17 @@
+{
+  "program": "Port Swigger Api Testing expert",
+  "platform": "private",
+  "authorized": true,
+  "authorization_reference": "",
+  "in_scope": [
+    "https://0a7a00a70402590f85d10ec400e90087.web-security-academy.net/",
+    "https://0a7a00a70402590f85d10ec400e90087.web-security-academy.net/*"
+  ],
+  "out_of_scope": [],
+  "rules": [],
+  "forbidden_actions": [],
+  "rps": 100,
+  "concurrency": 3,
+  "max_requests_per_minute": 120,
+  "notes": "Managed by VulnHunter Web. scope.json is authoritative for the engine."
+}

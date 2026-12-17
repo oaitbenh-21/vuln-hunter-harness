@@ -1,0 +1,8 @@
+{
+  "llm": {
+    "base_url": "https://api.deepseek.com/anthropic",
+    "api_key": "sk-ea1db7d2412a41c6b986d68576182aeb",
+    "model": "deepseek-v4-pro[1m]",
+    "runtime": "opencode"
+  }
+}

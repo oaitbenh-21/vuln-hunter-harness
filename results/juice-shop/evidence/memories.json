@@ -1,0 +1,23 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/rest/memories"
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Content-Type": "application/json; charset=utf-8",
+   "Content-Length": "6183",
+   "ETag": "W/\"1827-8frla0wvCB+9Rw0CHog5ESo3q9c\"",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:28:30 GMT",
+   "Connection": "close"
+  },
+  "body": "{\"status\":\"success\",\"data\":[{\"UserId\":13,\"id\":1,\"caption\":\"😼 #zatschi #whoneedsfourlegs\",\"imagePath\":\"assets/public/images/uploads/ᓚᘏᗢ-#zatschi-#whoneedsfourlegs-1572600969477.jpg\",\"createdAt\":\"2026-12-16T15:14:58.014Z\",\"updatedAt\":\"2026-12-16T15:14:58.014Z\",\"User\":{\"id\":13,\"username\":\"\",\"email\":\"bjoern@owasp.org\",\"password\":\"9283f1b2e9669749081963be0462e466\",\"role\":\"deluxe\",\"deluxeToken\":\"efe2f1599e2d93440d5243a1ffaf5a413b70cf3ac97156bd6fab9b5ddfcbe0e4\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/13.jpg\",\"totpSecret\":\"\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57.142Z\",\"updatedAt\":\"2026-12-16T15:14:57.142Z\",\"deletedAt\":null}},{\"UserId\":4,\"id\":2,\"caption\":\"Magn(et)ificent!\",\"imagePath\":\"assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg\",\"createdAt\":\"2026-12-16T15:14:58.014Z\",\"updatedAt\":\"2026-12-16T15:14:58.014Z\",\"User\":{\"id\":4,\"username\":\"bkimminich\",\"email\":\"bjoern.kimminich@gmail.com\",\"password\":\"6edd9d726cbdc873c539e41ae8757b8c\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"totpSecret\":\"\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57.141Z\",\"updatedAt\":\"2026-12-16T15:14:57.141Z\",\"deletedAt\":null}},{\"UserId\":4,\"id\":3,\"caption\":\"My rare collectors item! [̲̅$̲̅(̲̅ ͡° ͜ʖ ͡°̲̅)̲̅$̲̅]\",\"imagePath\":\"assets/public/images/uploads/my-rare-collectors-item!-[̲̅$̲̅(̲̅-͡°-͜ʖ-͡°̲̅)̲̅$̲̅]-1572603645543.jpg\",\"createdAt\":\"2026-12-16T15:14:58.014Z\",\"updatedAt\":\"2026-12-16T15:14:58.014Z\",\"User\":{\"id\":4,\"username\":\"bkimminich\",\"email\":\"bjoern.kimminich@gmail.com\",\"password\":\"6edd9d726cbdc873c539e41ae8757b8c\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"totpSecret\":\"\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57."
+ }
+}

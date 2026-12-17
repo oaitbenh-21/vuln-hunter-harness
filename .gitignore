@@ -1,31 +1,3 @@
-# Secrets and credentials
-.env
-.env.*
-*.pem
-*.key
-auth/
-!web/lib/auth/
-web/lib/auth/*
-!web/lib/auth/*.ts
-!web/app/api/auth/
-web/app/api/auth/**
-!web/app/api/auth/*/
-!web/app/api/auth/*/route.ts
-secrets/
-
-# Generated assessment output (keep the tree, ignore content)
-results/*/*
-!results/*/.gitkeep
-!results/*/*/.gitkeep
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-data/fingerprints/*
-!data/fingerprints/.gitkeep
-logs/*
-!logs/.gitkeep
-
 # Python
 __pycache__/
 *.py[cod]
@@ -47,9 +19,3 @@ node_modules/
 *.swp
 .idea/
 .vscode/
-
-# Local overrides
-config/local.json
-config/web-auth.json
-config/web-session.key
-programs/*/credentials.json

@@ -1,0 +1,17 @@
+{
+  "fingerprints": [
+    {
+      "url": "http://localhost:8081/",
+      "status": 200,
+      "title": "OWASP Juice Shop",
+      "server": "",
+      "powered_by": "",
+      "tech": [],
+      "content_type": "text/html; charset=UTF-8",
+      "content_length": "9984",
+      "cdn": "",
+      "waf": ""
+    }
+  ],
+  "tech_summary": {}
+}

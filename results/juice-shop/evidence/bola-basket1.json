@@ -1,0 +1,26 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/rest/basket/1",
+  "headers": {
+   "Authorization": "Bearer <customer-token>"
+  }
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Content-Type": "application/json; charset=utf-8",
+   "Content-Length": "1994",
+   "ETag": "W/\"7ca-odACYugV80VVNPWRWszx2JPnfVo\"",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:28:31 GMT",
+   "Connection": "close"
+  },
+  "body": "{\"status\":\"success\",\"data\":{\"id\":1,\"coupon\":null,\"UserId\":1,\"createdAt\":\"2026-12-16T15:14:57.624Z\",\"updatedAt\":\"2026-12-16T15:14:57.624Z\",\"Products\":[{\"id\":1,\"name\":\"Apple Juice (1000ml)\",\"description\":\"The all-time classic.\",\"price\":1.99,\"deluxePrice\":0.99,\"image\":\"apple_juice.jpg\",\"alternateImages\":[{\"file\":\"apple_juice-1x.avif\",\"format\":\"image/avif\",\"density\":\"1x\"},{\"file\":\"apple_juice-2x.avif\",\"format\":\"image/avif\",\"density\":\"2x\"},{\"file\":\"apple_juice-3x.avif\",\"format\":\"image/avif\",\"density\":\"3x\"}],\"createdAt\":\"2026-12-16T15:14:57.448Z\",\"updatedAt\":\"2026-12-16T18:27:41.603Z\",\"deletedAt\":null,\"BasketItem\":{\"ProductId\":1,\"BasketId\":1,\"id\":1,\"quantity\":2,\"createdAt\":\"2026-12-16T15:14:57.673Z\",\"updatedAt\":\"2026-12-16T15:14:57.673Z\"}},{\"id\":2,\"name\":\"Orange Juice (1000ml)\",\"description\":\"Made from oranges hand-picked by Uncle Dittmeyer.\",\"price\":2.99,\"deluxePrice\":2.49,\"image\":\"orange_juice.jpg\",\"alternateImages\":[{\"file\":\"orange_juice-1x.avif\",\"format\":\"image/avif\",\"density\":\"1x\"},{\"file\":\"orange_juice-2x.avif\",\"format\":\"image/avif\",\"density\":\"2x\"},{\"file\":\"orange_juice-3x.avif\",\"format\":\"image/avif\",\"density\":\"3x\"}],\"createdAt\":\"2026-12-16T15:14:57.448Z\",\"updatedAt\":\"2026-12-16T15"
+ }
+}

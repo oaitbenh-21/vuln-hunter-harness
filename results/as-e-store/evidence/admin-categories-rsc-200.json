@@ -1,0 +1,11 @@
+{
+  "request": "GET https://e-store-theta-coral.vercel.app/admin/categories.rsc",
+  "status": 200,
+  "content_type": "text/x-component",
+  "body_length": 12001,
+  "contains_admin_categories_page": true,
+  "action_ids": [
+    "40b482143e55bcb6277a24a29aa160628ef5b8a0db",
+    "40f518871b0a9a3d84dcadcb366f29ee27cc156925"
+  ]
+}

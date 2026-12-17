@@ -1,0 +1,22 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/support/logs"
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Content-Type": "text/html; charset=utf-8",
+   "Content-Length": "8923",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:28:30 GMT",
+   "Connection": "close"
+  },
+  "body": "return;\n          if (str.length && ~text.indexOf(str)) {\n            link.addClass('highlight');\n          } else {\n            link.removeClass('highlight');\n          }\n        });\n      }\n\n      $(window).on('content loaded', function(){\n        $('search').on('keyup', search);\n      });\n    </script>\n  </head>\n  <body class=\"directory\">\n    <input id=\"search\" type=\"text\" placeholder=\"Search\" autocomplete=\"off\" />\n    <div id=\"wrapper\">\n      <h1><a href=\"./..\">~</a> / <a href=\".\">support</a> / <a href=\"logs\">logs</a></h1>\n      <ul id=\"files\" class=\"view-details\"><li class=\"header\"><span class=\"name\">Name</span><span class=\"size\">Size</span><span class=\"date\">Modified</span></li><li><a href=\"logs/access.log.2026-12-16\" class=\"icon icon icon-2026-12-16 icon-default\" title=\"access.log.2026-12-16\"><span class=\"name\">access.log.2026-12-16</span><span class=\"size\">44101</span><span class=\"date\">12/16/2026 6:28:30 PM</span></a></li>\n<li><a href=\"logs/audit.json\" class=\"icon icon icon-json icon-application-json\" title=\"audit.json\"><span class=\"name\">audit.json</span><span class=\"size\">369</span><span class=\"date\">12/16/2026 3:12:39 PM</span></a></li></ul>\n    </div>\n  </body>\n</html>"
+ }
+}

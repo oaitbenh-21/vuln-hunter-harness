@@ -1,0 +1,11 @@
+{
+ "request": {
+  "method": "POST",
+  "url": "http://localhost:8089/api/Users",
+  "body": "{\"email\":\"probe-admin-...@example.com\",\"password\":\"...\",\"passwordRepeat\":\"...\",\"role\":\"admin\",\"securityQuestion\":{\"id\":1},\"securityAnswer\":\"test\"}"
+ },
+ "response": {
+  "status": 201,
+  "body": "{\"status\":\"success\",\"data\":{\"id\":27,\"email\":\"probe-admin-...@example.com\",\"role\":\"admin\",\"profileImage\":\"...defaultAdmin.png\"}}"
+ }
+}

@@ -1,11 +1,11 @@
 {
   "assessments": [
     {
-      "id": "ed3e74ae-5e61-4b56-b644-d0e3b53738ef",
-      "program": "juice-shop",
-      "target": "juice-shop",
-      "name": "Juice Shop Assessment",
-      "objective": "get all vulns that you can",
+      "id": "01831904-c167-4c62-b369-d729ac2d50b4",
+      "program": "exoscale-bug-bounty",
+      "target": "exoscale-bug-bounty",
+      "name": "BugHunter",
+      "objective": "BugHunter",
       "agents": [
         "planner",
         "goals",
@@ -14,19 +14,20 @@
         "mainagent",
         "auto",
         "retester",
-        "validator"
+        "validator",
+        "reporter"
       ],
       "mode": "deep",
       "runMode": "auto",
       "runtime": "opencode",
       "model": "agentrouter/deepseek-v4.1-flash",
       "status": "running",
-      "createdAt": "2026-12-16T17:39:16.102Z",
-      "startedAt": "2026-12-16T17:39:33.810Z",
+      "createdAt": "2026-12-17T13:16:36.874Z",
+      "startedAt": "2026-12-17T13:16:41.474Z",
       "finishedAt": null,
-      "command": "opencode run --agent mainagent --model agentrouter/deepseek-v4.1-flash",
+      "command": "opencode run --agent pentest --model agentrouter/deepseek-v4.1-flash",
       "exitCode": null,
-      "summary": "[llm] runtime: OpenCode (model: agentrouter/deepseek-v4.1-flash) (agent per step)\n[run] planner: planner agent\n[exit 1] planner in 900s\n[timeout] planner: LLM run exceeded its time budget\n[run] goals: goals agent\n[exit 1] goals in 900s\n[timeout] goals: LLM run exceeded its time budget\n[run] worker: worker agent\n[exit 1] worker in 900s\n[timeout] worker: LLM run exceeded its time budget\n[run] pentest: pentest agent\n[exit 1] pentest in 900s\n[timeout] pentest: LLM run exceeded its time budget\n[run] mainagent: mainagent agent",
+      "summary": "[llm] runtime: OpenCode (model: agentrouter/deepseek-v4.1-flash) (agent per step)\n[run] planner: planner agent\n[exit 1] planner in 900s\n[timeout] planner: LLM run exceeded its time budget\n[run] goals: goals agent\n[exit 1] goals in 900s\n[timeout] goals: LLM run exceeded its time budget\n[run] worker: worker agent\n[exit 1] worker in 900s\n[timeout] worker: LLM run exceeded its time budget\n[run] pentest: pentest agent",
       "output": ""
     }
   ]

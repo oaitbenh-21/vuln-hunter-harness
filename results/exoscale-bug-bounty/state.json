@@ -1,0 +1,20 @@
+{
+  "target": "exoscale-bug-bounty",
+  "created_at": "2026-12-17T12:58:28Z",
+  "modules": {
+    "planner": {
+      "status": "done",
+      "updated_at": "2026-12-17T13:07:16Z",
+      "tasks": 7
+    },
+    "dir_finder": {
+      "status": "done",
+      "updated_at": "2026-12-17T14:12:59Z",
+      "host": "portal.exoscale.com",
+      "tested": 60,
+      "hits": 49
+    }
+  },
+  "findings": 16,
+  "updated_at": "2026-12-17T14:12:59Z"
+}

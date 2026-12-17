@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "next_id": 26,
+  "created_at": "2026-12-17T12:58:43Z",
+  "updated_at": "2026-12-17T14:13:17Z",
+  "goals": [
+    {
+      "id": 1,
+      "text": "Map and fingerprint in-scope Exoscale web surfaces (portal.exoscale.com, www.exoscale.com, community.exoscale.com, api-*exoscale.com/v2)",
+      "vulnclass": "recon",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-17T12:58:43Z",
+      "updated_at": "2026-12-17T13:03:24Z"
+    },
+    {
+      "id": 2,
+      "text": "Find and prove at least one reproducible, in-scope vulnerability candidate with captured evidence on an Exoscale in-scope asset",
+      "vulnclass": "web",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-17T12:58:43Z",
+      "updated_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 14,
+      "text": "Prove at least one reproducible, in-scope, eligible vulnerability on an Exoscale Bug Bounty asset (portal.exoscale.com, www.exoscale.com, community.exoscale.com, api-*.exoscale.com/v2, sos-*.exo.io, sks-*.exo.io, *.internal.exoscale.ch) with captured evidence and demonstrated business impact",
+      "vulnclass": "",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-17T13:06:02Z",
+      "updated_at": "2026-12-17T13:06:02Z"
+    },
+    {
+      "id": 15,
+      "text": "Deliver a submission-ready vulnerability report for each validated Exoscale finding that satisfies the program's impact evidence bar and excludes all out-of-scope vulnerability classes and products",
+      "vulnclass": "",
+      "status": "open",
+      "evidence_id": null,
+      "reason": "",
+      "origin": "planner",
+      "created_at": "2026-12-17T13:06:02Z",
+      "updated_at": "2026-12-17T13:06:02Z"
+    }
+  ],
+  "intents": [],
+  "facts": [
+    {
+      "id": 19,
+      "summary": "Guarded engine now enforces Exoscale mandatory Intigriti header/UA and path-prefix scope; planner target bug fixed",
+      "detail": "Guarded engine (python3 scripts/vh) fixes applied and verified: (1) scope.py URL patterns treat root `/` as whole-host and non-root paths as path prefixes with safe boundary check (api-*exoscale.com/v2 allows /v2, /v2/, /v2/instance but rejects /v30, /v2x, and suffix confusion). (2) Scope gained required_headers/required_user_agent_contains/deny_hosts/deny_cidrs; HttpClient injects X-Intigriti-Username: nandman and appends \"intigriti\" to User-Agent on every request, not overridable by caller headers. (3) cli.py make_workspace now uses the --program slug as target so results/plan land under results/exoscale-bug-bounty instead of results/target. (4) planner.py builds concrete base URLs from scope patterns (no more malformed https://https://api-*exoscale.com/v2/ task targets). Tests: python3 -m unittest discover -s tests -t . => 150 tests OK.",
+      "evidence": "required_headers: {'X-Intigriti-Username': 'nandman'} ua: ['intigriti'] ; 200 {\"zones\":[{\"id\":\"1128bd56-b4d9-4ac6-a7b9-c715b187ce11\",\"name\":\"ch-gva-2\"... ; Ran 150 tests in 0.698s OK",
+      "confidence": "observed",
+      "source": "tool_output",
+      "origin": "worker",
+      "intent_id": 0,
+      "outcome": "positive",
+      "observation_scope": {
+        "host": "portal.exoscale.com",
+        "method": "GET",
+        "path": "/login"
+      },
+      "created_at": "2026-12-17T13:14:45Z",
+      "updated_at": "2026-12-17T13:14:45Z"
+    },
+    {
+      "id": 20,
+      "summary": "Exoscale API v2 OpenAPI spec exposes 272 paths; unauthenticated surface limited to /zone, /instance-type, /template",
+      "detail": "https://api-ch-gva-2.exoscale.com/v2/openapi.json returns OpenAPI 3.0.0 (272 paths). Global security is exoscale-auth; only /zone, /instance-type, /template are marked unauthenticated and respond 200 to anonymous GET. All other probed endpoints (/organization, /event, /dbaas-service-type, /ai/model, /deploy-target, /instance) return HTTP 401 {\"message\":\"Auth header not found\"} without credentials. Saved spec to results/exoscale-bug-bounty/reconnaissance/openapi.json. /v2/zone discloses zone ids, API endpoints and SOS endpoints (ch-gva-2, de-fra-1, etc.) — public design data, not sensitive.",
+      "evidence": "200 9918 https://api-ch-gva-2.exoscale.com/v2/instance-type :: {\"instance-types\":[...]} ; 401 35 https://api-ch-gva-2.exoscale.com/v2/organization :: {\"message\":\"Auth header not found\"} ; 200 670787 ct=application/json ... openapi 3.0.0 title Exoscale API version 2.0.0",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "positive",
+      "observation_scope": {},
+      "created_at": "2026-12-17T13:14:45Z",
+      "updated_at": "2026-12-17T13:14:45Z"
+    },
+    {
+      "id": 21,
+      "summary": "portal.exoscale.com login `next` parameter is HTML-entity escaped — no reflected XSS",
+      "detail": "Tested potential reflected XSS via the portal login `next` query parameter used to pre-fill a hidden form input. Payload `\" autofocus onfocus=\"vhx\" x=\"` was HTML-entity encoded in the response as value=\"&#34; autofocus onfocus=&#34;vhx&#34; x=&#34;\", so it cannot break out of the attribute. No script/quote reflection observed. Therefore no XSS via /login?next=.",
+      "evidence": "LINE: name=\"next\" ; LINE: value=\"&#34; autofocus onfocus=&#34;vhx&#34; x=&#34;\">",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "negative",
+      "observation_scope": {
+        "host": "portal.exoscale.com",
+        "path": "/login?next=",
+        "method": "GET",
+        "status_code": 200,
+        "untested_dimensions": [
+          "other query params",
+          "authenticated pages",
+          "POST body reflection"
+        ]
+      },
+      "created_at": "2026-12-17T13:14:45Z",
+      "updated_at": "2026-12-17T13:14:45Z"
+    },
+    {
+      "id": 22,
+      "summary": "SOS root listing is closed (403) and customer buckets are out of scope",
+      "detail": "Anonymous GET to https://sos-ch-gva-2.exo.io/ and /?prefix= returns HTTP 403 (110 bytes). Root bucket listing is not public. Per program.md, customer-owned buckets/objects are out of scope, so no further listing attempts were made.",
+      "evidence": "403 110 https://sos-ch-gva-2.exo.io/ ; 403 110 https://sos-ch-gva-2.exo.io/?prefix=",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "negative",
+      "observation_scope": {
+        "host": "sos-ch-gva-2.exo.io",
+        "method": "GET",
+        "path": "/",
+        "status_code": 403
+      },
+      "created_at": "2026-12-17T13:14:45Z",
+      "updated_at": "2026-12-17T13:14:45Z"
+    },
+    {
+      "id": 25,
+      "summary": "Portal content discovery hits are all login-redirect false positives (no 404); no exposed .git/.env/backup",
+      "detail": "Content discovery dirs scan of https://portal.exoscale.com/ produced 49/60 302 hits (all false positives: every unknown path 302-redirects to /login?next=... rather than returning 404). Verified individually: /.git/HEAD, /.env, /backup.tar.gz, /phpinfo.php, /admin/, /swagger-ui, /debug.log, /api-docs all return 302 to login. No exposed files.",
+      "evidence": "302 /.git/HEAD location: https://portal.exoscale.com/login?next=%2F.git%2FHEAD%3F len 299 ; 302 /.env location: https://portal.exoscale.com/login?next=%2F.env%3F len 285",
+      "confidence": "observed",
+      "source": "target_response",
+      "origin": "worker",
+      "intent_id": null,
+      "outcome": "negative",
+      "observation_scope": {
+        "host": "portal.exoscale.com",
+        "method": "GET",
+        "status_code": 302,
+        "path": "/*",
+        "untested_dimensions": [
+          "authenticated portal paths"
+        ]
+      },
+      "created_at": "2026-12-17T14:13:17Z",
+      "updated_at": "2026-12-17T14:13:17Z"
+    }
+  ],
+  "findings": [],
+  "hints": [],
+  "assets": [
+    {
+      "id": 16,
+      "type": "url",
+      "value": "https://portal.exoscale.com/",
+      "host": "portal.exoscale.com",
+      "url": "",
+      "props": {},
+      "notes": "Exoscale portal (login). Root redirects 302 to /login?next=%2F%3F. Server gunicorn. CSP present. CSRF token in forms. Session cookie Secure+HttpOnly.",
+      "source": "worker",
+      "created_at": "2026-12-17T13:10:40Z",
+      "updated_at": "2026-12-17T13:10:40Z"
+    },
+    {
+      "id": 17,
+      "type": "url",
+      "value": "https://api-ch-gva-2.exoscale.com/v2",
+      "host": "api-ch-gva-2.exoscale.com",
+      "url": "",
+      "props": {},
+      "notes": "Exoscale API v2 (CH-GVA-2 zone). OpenAPI 3.0.0 at /v2/openapi.json (670KB, 272 paths). Public unauthenticated GETs: /v2/zone, /v2/instance-type, /v2/template. Other endpoints return 401 Auth header not found.",
+      "source": "worker",
+      "created_at": "2026-12-17T13:10:40Z",
+      "updated_at": "2026-12-17T13:10:40Z"
+    },
+    {
+      "id": 18,
+      "type": "url",
+      "value": "https://sos-ch-gva-2.exo.io/",
+      "host": "sos-ch-gva-2.exo.io",
+      "url": "",
+      "props": {},
+      "notes": "Exoscale SOS (S3-compatible) endpoint discovered from /v2/zone response. Customer-owned buckets/objects are out of scope.",
+      "source": "worker",
+      "created_at": "2026-12-17T13:10:40Z",
+      "updated_at": "2026-12-17T13:10:40Z"
+    }
+  ],
+  "hypotheses": [],
+  "coverage": [
+    {
+      "id": 23,
+      "asset_id": 16,
+      "artifact": {
+        "wordlist_run": false,
+        "nested_paths": [
+          "/login",
+          "/register",
+          "/forgot",
+          "/robots.txt",
+          "/sitemap.xml",
+          "/.well-known/security.txt",
+          "/api/v1/me",
+          "/api/v1/settings",
+          "/health",
+          "/status",
+          "/static/stylesheets/style.css"
+        ],
+        "parameters_tested": [
+          "next"
+        ],
+        "method_matrix": [
+          "GET"
+        ],
+        "static_docs_js_reviewed": [
+          "login HTML",
+          "register HTML",
+          "forgot HTML"
+        ]
+      },
+      "notes": "Anonymous portal surface: all unknown paths 302 to /login?next=. /login?next= XSS negative (HTML-entity escaped). Static assets redirect to login for anon. Only safe GETs; no auth account available so authenticated portal/API left untested.",
+      "origin": "worker",
+      "created_at": "2026-12-17T13:14:55Z"
+    },
+    {
+      "id": 24,
+      "asset_id": 17,
+      "artifact": {
+        "wordlist_run": false,
+        "nested_paths": [
+          "/v2",
+          "/v2/openapi.json",
+          "/v2/swagger.json",
+          "/v2/zone",
+          "/v2/instance-type",
+          "/v2/template",
+          "/v2/organization",
+          "/v2/event",
+          "/v2/dbaas-service-type",
+          "/v2/ai/model",
+          "/v2/deploy-target",
+          "/v2/instance",
+          "/v2/instance-types",
+          "/v2/security.txt"
+        ],
+        "parameters_tested": [],
+        "method_matrix": [
+          "GET"
+        ],
+        "static_docs_js_reviewed": [
+          "openapi.json (272 paths)"
+        ]
+      },
+      "notes": "API v2 anonymous surface exhausted without credentials: only 3 public operations per OpenAPI; all others 401 Auth header not found. Authenticated/BOLA testing requires an Exoscale API key/account which is not available and customer accounts are out of scope.",
+      "origin": "worker",
+      "created_at": "2026-12-17T13:14:55Z"
+    }
+  ],
+  "credentials": [],
+  "constraints": [
+    {
+      "id": 3,
+      "type": "allow",
+      "text": "Only in-scope assets: portal.exoscale.com, www.exoscale.com, community.exoscale.com, api-*.exoscale.com/v2, sos-*.exo.io, sks-*.exo.io, *.internal.exoscale.ch",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 4,
+      "type": "deny",
+      "text": "Never test Exoscale customers' accounts, resources or infrastructure (out of scope per program.md)",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 5,
+      "type": "deny",
+      "text": "Do not test changelog.exoscale.com, exoscalestatus.com, academy.exoscale.com, jobs.exoscale.com",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 6,
+      "type": "deny",
+      "text": "No DoS, brute force, destructive or state-changing testing",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 7,
+      "type": "allow",
+      "text": "Every request must send X-Intigriti-Username: nandman and User-Agent containing intigriti (enforced by engine)",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T12:58:43Z"
+    },
+    {
+      "id": 8,
+      "type": "allow",
+      "text": "Authorized Exoscale / Exoscale Bug Bounty (Intigriti) testing is limited to in-scope assets portal.exoscale.com, www.exoscale.com, community.exoscale.com, api-*.exoscale.com/v2, sos-*.exo.io, sks-*.exo.io, *.internal.exoscale.ch and the in-scope product areas Compute (Instances, SKS Containers), Storage (Block storage, Object storage/SOS), Networking (IP, EIP, NLB, DNS, Security groups, Private Network), DBaaS on the Exoscale side (PostgreSQL, MySQL, Kafka, OpenSearch, Valkey, Grafana), and IAM",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    },
+    {
+      "id": 9,
+      "type": "deny",
+      "text": "Do not test or attack any Exoscale customer-owned account, resource or infrastructure, including customer-allocated services in Exoscale public IP ranges AS61098 (Akenes SA)",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    },
+    {
+      "id": 10,
+      "type": "deny",
+      "text": "Do not test the CDN or Private connect products; both are explicitly out of scope for the Exoscale Bug Bounty program",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    },
+    {
+      "id": 11,
+      "type": "deny",
+      "text": "Do not test any domain not listed in the Exoscale Bug Bounty in-scope Domains section; only portal.exoscale.com, www.exoscale.com, community.exoscale.com, api-*.exoscale.com/v2, sos-*.exo.io, sks-*.exo.io, *.internal.exoscale.ch are in scope",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    },
+    {
+      "id": 12,
+      "type": "deny",
+      "text": "Do not exceed Exoscale program rate limits: 5 requests/second, 120 requests/minute, concurrency 3",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    },
+    {
+      "id": 13,
+      "type": "deny",
+      "text": "Do not pursue or report out-of-scope vulnerability classes listed in Exoscale program.md: Wordpress usernames disclosure, Pre-Auth Account takeover/OAuth squatting, Self-XSS that can't be used to exploit other users, verbose messages/files/directory listings without sensitive info, CORS misconfiguration on non-sensitive endpoints, missing cookie flags, missing security headers, CSRF with no or low impact, autocomplete attribute on web forms, reverse tabnabbing, bypassing rate-limits or non-existence of rate-limits, best-practice password/2FA violations, clickjacking without proven impact, CSV injection, sessions not invalidated, tokens leaked to third parties, email spoofing/SPF/DMARC/DKIM, content injection without HTML modification, username/email enumeration, email bombing, HTTP request smuggling without proven impact, homograph attacks, XMLRPC enabled, banner grabbing/version disclosure, not stripping file metadata, same-site scripting, subdomain takeover without taking over the subdomain, arbitrary file upload without proof the uploaded file exists, blind SSRF without proven business impact, disclosed/misconfigured Google Maps API keys, host header injection without proven business impact, and theoretical issues with no realistic exploit scenario",
+      "origin": "mainagent",
+      "created_at": "2026-12-17T13:03:21Z"
+    }
+  ],
+  "retests": [],
+  "test_plan": [],
+  "validations": []
+}

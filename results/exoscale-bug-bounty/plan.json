@@ -1,0 +1,93 @@
+[
+  {
+    "id": "f93b7563b7",
+    "phase": "0-scope",
+    "module": "scope",
+    "agent": "planner",
+    "description": "Confirm authorization, scope and rate limits in programs/<target>/.",
+    "priority": 1,
+    "status": "done",
+    "command": "python3 scripts/vh scope show",
+    "target": "",
+    "notes": "Scope verified: authorized true, 7 in-scope entries, 5 rps / 120 rpm / concurrency 3; required X-Intigriti-Username header wired.",
+    "updated_at": "2026-12-17T12:58:43Z"
+  },
+  {
+    "id": "5ea7cd1099",
+    "phase": "1-recon",
+    "module": "recon",
+    "agent": "recon",
+    "description": "Enumerate passive subdomains and probe live HTTP services.",
+    "priority": 1,
+    "status": "done",
+    "command": "python3 scripts/vh recon --active",
+    "target": "https://community.exoscale.com/",
+    "notes": "Recon via guarded engine: portal login/register/forgot 200; api-* /v2 OpenAPI spec downloaded; www/community roots 200; SOS 403.",
+    "updated_at": "2026-12-17T13:14:55Z"
+  },
+  {
+    "id": "ac0a74c033",
+    "phase": "7-review",
+    "module": "review",
+    "agent": "code_review",
+    "description": "Independently validate every candidate finding with the 7-question gate.",
+    "priority": 1,
+    "status": "pending",
+    "command": "python3 scripts/vh review --all",
+    "target": "",
+    "notes": "",
+    "updated_at": "2026-12-17T12:58:28Z"
+  },
+  {
+    "id": "8751eb2f6c",
+    "phase": "2-surface",
+    "module": "surface",
+    "agent": "planner",
+    "description": "Fingerprint live assets and rank the attack surface (API, GraphQL, auth, uploads).",
+    "priority": 2,
+    "status": "done",
+    "command": "python3 scripts/vh fingerprint --all",
+    "target": "https://community.exoscale.com/",
+    "notes": "Fingerprint: portal gunicorn+Flask+Angular (data-version 1.2.686-dev), API v2 OpenAPI 3.0.0 272 paths, only /zone /instance-type /template unauthenticated.",
+    "updated_at": "2026-12-17T13:14:55Z"
+  },
+  {
+    "id": "c0b73d7ae4",
+    "phase": "3-hardening",
+    "module": "misconfig",
+    "agent": "misconfiguration",
+    "description": "Check security headers, CORS, cookies and TLS on live HTTPS assets.",
+    "priority": 2,
+    "status": "skipped",
+    "command": "python3 scripts/vh misconfig --all",
+    "target": "https://community.exoscale.com/",
+    "notes": "Hardening-only checks (missing headers, CORS on non-sensitive endpoints, cookie flags) are explicitly out of scope per program.md.",
+    "updated_at": "2026-12-17T13:15:09Z"
+  },
+  {
+    "id": "dbf69daaa9",
+    "phase": "6-web",
+    "module": "web",
+    "agent": "web_hunter",
+    "description": "Hypothesis-driven web testing: XSS, IDOR, access control, SSRF, logic flaws.",
+    "priority": 2,
+    "status": "skipped",
+    "command": "python3 scripts/vh web --all",
+    "target": "https://community.exoscale.com/",
+    "notes": "Authenticated web hunting blocked: no Exoscale console test account; customer accounts/resources are out of scope per program.md. Anonymous portal surface checked (login next XSS negative).",
+    "updated_at": "2026-12-17T13:15:09Z"
+  },
+  {
+    "id": "69bc232455",
+    "phase": "8-report",
+    "module": "report",
+    "agent": "reports",
+    "description": "Write submission-ready reports for validated findings.",
+    "priority": 2,
+    "status": "pending",
+    "command": "python3 scripts/vh report --all --min-severity low",
+    "target": "",
+    "notes": "",
+    "updated_at": "2026-12-17T12:58:28Z"
+  }
+]

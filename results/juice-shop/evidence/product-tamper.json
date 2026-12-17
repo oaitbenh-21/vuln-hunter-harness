@@ -1,0 +1,28 @@
+{
+ "request": {
+  "method": "PUT",
+  "url": "http://localhost:8089/api/Products/1",
+  "headers": {
+   "Authorization": "Bearer <customer-token>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"description\":\"tampered\"}"
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Content-Type": "application/json; charset=utf-8",
+   "Content-Length": "468",
+   "ETag": "W/\"1d4-H3DT281MCCt4e5mep69wFz4vz6I\"",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:28:31 GMT",
+   "Connection": "close"
+  },
+  "body": "{\"status\":\"success\",\"data\":{\"id\":1,\"name\":\"Apple Juice (1000ml)\",\"description\":\"tampered\",\"price\":1.99,\"deluxePrice\":0.99,\"image\":\"apple_juice.jpg\",\"alternateImages\":[{\"file\":\"apple_juice-1x.avif\",\"format\":\"image/avif\",\"density\":\"1x\"},{\"file\":\"apple_juice-2x.avif\",\"format\":\"image/avif\",\"density\":\"2x\"},{\"file\":\"apple_juice-3x.avif\",\"format\":\"image/avif\",\"density\":\"3x\"}],\"createdAt\":\"2026-12-16T15:14:57.448Z\",\"updatedAt\":\"2026-12-16T18:28:31.699Z\",\"deletedAt\":null}}"
+ }
+}

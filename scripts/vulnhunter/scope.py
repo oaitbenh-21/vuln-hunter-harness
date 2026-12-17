@@ -66,6 +66,15 @@ class Scope:
     max_retries: int = 2
     timeout: float = 15.0
     notes: str = ""
+    # Program-mandated request headers / User-Agent constraints. When set, the
+    # guarded HTTP client injects them on every request and they cannot be
+    # overridden by an agent or CLI header flag.
+    required_headers: dict[str, str] = field(default_factory=dict)
+    required_user_agent_contains: list[str] = field(default_factory=list)
+    # Elevated-risk deny rules (e.g. customer-owned infrastructure / IP space).
+    # Evaluated after out_of_scope and before in_scope; never overridable.
+    deny_hosts: list[str] = field(default_factory=list)
+    deny_cidrs: list[str] = field(default_factory=list)
     source_files: list[str] = field(default_factory=list)
 
     # -- parsing -----------------------------------------------------------
@@ -138,6 +147,12 @@ class Scope:
             max_retries=int(data.get("max_retries", 2)),
             timeout=float(data.get("timeout", 15.0)),
             notes=data.get("notes", ""),
+            required_headers=_clean_headers(data.get("required_headers")),
+            required_user_agent_contains=_clean_strings(
+                data.get("required_user_agent_contains") or data.get("required_user_agent")
+            ),
+            deny_hosts=_clean_patterns(data.get("deny_hosts", []) or []),
+            deny_cidrs=_clean_strings(data.get("deny_cidrs")),
             source_files=[str(path)],
         )
         scope.in_scope = _clean_patterns(scope.in_scope)
@@ -160,10 +175,45 @@ class Scope:
             "max_retries": self.max_retries,
             "timeout": self.timeout,
             "notes": self.notes,
+            "required_headers": dict(self.required_headers),
+            "required_user_agent_contains": list(self.required_user_agent_contains),
+            "deny_hosts": list(self.deny_hosts),
+            "deny_cidrs": list(self.deny_cidrs),
             "source_files": self.source_files,
         }
 
     # -- matching ----------------------------------------------------------
+    def _deny_match(self, host: str, url: str = "") -> tuple[bool, str]:
+        h = normalize_host(host)
+        for cidr in self.deny_cidrs:
+            try:
+                if host_in_cidr(h, cidr):
+                    return True, f"host '{h}' is inside denied range '{cidr}'"
+            except ValueError:
+                continue
+        try:
+            ip = ipaddress.ip_address(h)
+        except ValueError:
+            ip = None
+        for pattern in self.deny_hosts:
+            p = pattern.strip().lower()
+            if not p:
+                continue
+            try:
+                if ip is not None and ip in ipaddress.ip_network(p, strict=False):
+                    return True, f"host '{h}' is inside denied range '{p}'"
+            except ValueError:
+                pass
+            if _pattern_matches(p, h, url):
+                return True, f"host '{h}' matches deny pattern '{pattern}'"
+        return False, ""
+
+    def _host_covered(self, host: str) -> str:
+        for pattern in self.in_scope:
+            if _pattern_host_matches(pattern, host):
+                return pattern
+        return ""
+
     def is_excluded(self, host: str, url: str = "") -> tuple[bool, str]:
         for pattern in self.out_of_scope:
             if _pattern_matches(pattern, host, url):
@@ -186,6 +236,10 @@ class Scope:
         if excluded:
             return ScopeDecision(False, f"host matches out-of-scope pattern '{pattern}'", host, pattern)
 
+        denied, deny_reason = self._deny_match(host, url)
+        if denied:
+            return ScopeDecision(False, deny_reason, host)
+
         if not self.authorized:
             return ScopeDecision(
                 False,
@@ -196,6 +250,15 @@ class Scope:
 
         included, pattern = self.is_included(host, url)
         if not included:
+            host_pattern = self._host_covered(host)
+            if host_pattern:
+                return ScopeDecision(
+                    False,
+                    f"host '{host}' is covered by '{host_pattern}' but the URL path is not "
+                    "under any in-scope path prefix",
+                    host,
+                    host_pattern,
+                )
             return ScopeDecision(False, "host is not covered by any in-scope pattern", host)
 
         if is_private_host(host) and not _explicitly_scoped(self.in_scope, host, url):
@@ -365,6 +428,116 @@ def _url_port(url: str) -> int | None:
         return None
 
 
+def _clean_headers(value: object) -> dict[str, str]:
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, str] = {}
+    for k, v in value.items():
+        name = str(k).strip()
+        val = str(v).strip()
+        if name and val:
+            out[name] = val
+    return out
+
+
+def _clean_strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: list[str] = []
+    for item in value:
+        s = str(item).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def _split_url_pattern(pattern: str) -> tuple[str, str, int | None, str, str] | None:
+    """Parse an in-scope URL pattern into (scheme, host_pattern, port, path, query)."""
+    try:
+        parsed = urlparse(pattern)
+    except ValueError:
+        return None
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    return (
+        parsed.scheme,
+        normalize_host(parsed.hostname),
+        443 if parsed.scheme == "https" and port is None else (80 if parsed.scheme == "http" and port is None else port),
+        parsed.path or "",
+        parsed.query or "",
+    )
+
+
+def _url_pattern_matches(pattern: str, host: str, url: str) -> bool:
+    split = _split_url_pattern(pattern)
+    if split is None:
+        candidate = (url or ("https://" + normalize_host(host))).lower()
+        return fnmatch.fnmatchcase(candidate, pattern)
+    scheme, phost, pport, ppath, pquery = split
+    candidate = url or ("https://" + normalize_host(host))
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+    try:
+        c = urlparse(candidate)
+    except ValueError:
+        return False
+    if not c.hostname:
+        return False
+    if (c.scheme or "https").lower() != scheme:
+        return False
+    chost = normalize_host(c.hostname)
+    if not fnmatch.fnmatchcase(chost, phost):
+        return False
+    try:
+        cport = c.port
+    except ValueError:
+        return False
+    cport = 443 if c.scheme == "https" and cport is None else (80 if c.scheme == "http" and cport is None else cport)
+    if cport != pport:
+        return False
+    # Root path (empty or "/") scopes the whole host.
+    if ppath in ("", "/"):
+        return True
+    cpath = c.path or "/"
+    if "*" in ppath or "?" in ppath:
+        prefix = re.split(r"[*?]", ppath, maxsplit=1)[0]
+        if not cpath.startswith(prefix):
+            return False
+        if not fnmatch.fnmatchcase(cpath, ppath):
+            return False
+        # fnmatch lets a trailing `*` span `/` so subtree paths match as well.
+        return True
+    raw = ppath.rstrip("/")
+    if cpath == raw or cpath == raw + "/" or cpath.startswith(raw + "/"):
+        if pquery and not fnmatch.fnmatchcase(c.query or "", pquery):
+            return False
+        return True
+    return False
+
+
+def _pattern_host_matches(pattern: str, host: str) -> bool:
+    """True when the pattern covers ``host`` (ignoring any URL path restriction)."""
+    p = (pattern or "").strip().lower()
+    if not p:
+        return False
+    h = normalize_host(host)
+    if p.startswith("="):
+        return h == normalize_host(p[1:])
+    if p.startswith(("http://", "https://")):
+        split = _split_url_pattern(p)
+        if split is None:
+            return False
+        phost = split[1]
+        return fnmatch.fnmatchcase(h, phost)
+    return _pattern_matches(pattern, host, "")
+
+
 def _pattern_matches(pattern: str, host: str, url: str) -> bool:
     p = (pattern or "").strip().lower()
     if not p:
@@ -375,12 +548,9 @@ def _pattern_matches(pattern: str, host: str, url: str) -> bool:
     if p.startswith("="):
         return h == normalize_host(p[1:])
 
-    # URL patterns
+    # URL patterns: scheme + host pattern + path prefix
     if p.startswith(("http://", "https://")):
-        candidate = url or ("https://" + h)
-        return fnmatch.fnmatchcase(candidate.lower(), p) or fnmatch.fnmatchcase(
-            candidate.lower().rstrip("/"), p.rstrip("/")
-        )
+        return _url_pattern_matches(p, host, url)
 
     # CIDR / IP
     try:

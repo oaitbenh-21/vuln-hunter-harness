@@ -1,0 +1,7 @@
+{
+  "request": "GET https://e-store-theta-coral.vercel.app/admin/orders.rsc",
+  "status": 200,
+  "content_type": "text/x-component",
+  "body_length": 7272,
+  "admin_page_rendered": true
+}

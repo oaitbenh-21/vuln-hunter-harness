@@ -45,7 +45,9 @@ def resolve_program_dir(root: Path, target: str, program: str | None) -> Path:
 def make_workspace(args: argparse.Namespace) -> Workspace:
     root = Path(args.root).resolve() if getattr(args, "root", None) else PROJECT_ROOT
     cfg = load_config(args.config, root)
-    target = args.target or cfg["engine"]["target"]
+    program_arg = getattr(args, "program", None)
+    program_slug = Path(program_arg).name if program_arg else None
+    target = args.target or program_slug or cfg["engine"]["target"]
     if args.programs_dir:
         cfg["engine"]["programs_dir"] = args.programs_dir
     if args.results_dir:

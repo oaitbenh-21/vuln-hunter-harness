@@ -1,0 +1,27 @@
+{
+ "request": {
+  "method": "GET",
+  "url": "http://localhost:8089/api/Users",
+  "headers": {
+   "Authorization": "Bearer <alg:none JWT>"
+  }
+ },
+ "response": {
+  "status": 200,
+  "headers": {
+   "Access-Control-Allow-Origin": "*",
+   "X-Content-Type-Options": "nosniff",
+   "X-Frame-Options": "SAMEORIGIN",
+   "Permissions-Policy": "payment=(self)",
+   "X-Recruiting": "/#/jobs",
+   "Set-Cookie": "token=eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJkYXRhIjp7ImlkIjoxLCJlbWFpbCI6ImF0dGFja2VyQGV4YW1wbGUuY29tIiwicm9sZSI6ImFkbWluIn0sImJpZCI6MSwiaWF0IjoxNzk3NDQ1NTIzfQ.; Path=/",
+   "Content-Type": "application/json; charset=utf-8",
+   "Content-Length": "7777",
+   "ETag": "W/\"1e61-W7g0r1D5XENe5xPk5Spta610xXk\"",
+   "Vary": "Accept-Encoding",
+   "Date": "Wed, 16 Dec 2026 18:30:58 GMT",
+   "Connection": "close"
+  },
+  "body": "{\"status\":\"success\",\"data\":[{\"id\":1,\"username\":\"\",\"email\":\"admin@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57.141Z\",\"updatedAt\":\"2026-12-16T15:14:57.141Z\",\"deletedAt\":null},{\"id\":2,\"username\":\"\",\"email\":\"jim@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57.141Z\",\"updatedAt\":\"2026-12-16T15:14:57.141Z\",\"deletedAt\":null},{\"id\":3,\"username\":\"\",\"email\":\"bender@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-12-16T15:14:57.141Z\",\"updatedAt\":\"2026-12-16T15:14:57.141Z\",\"deletedAt\":null},{\"id\":4,\"username\":\"bkimminich\",\"email\":\"bjoern.kimmini"
+ }
+}

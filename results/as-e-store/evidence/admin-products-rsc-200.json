@@ -1,0 +1,37 @@
+{
+  "request": "GET https://e-store-theta-coral.vercel.app/admin/products.rsc",
+  "status": 200,
+  "content_type": "text/x-component",
+  "x_matched_path": "/admin/products.rsc",
+  "x_vercel_cache": "MISS",
+  "body_length": 29323,
+  "admin_page_title_present": true,
+  "product_ids": [
+    "prod-bag",
+    "prod-book",
+    "prod-coffee",
+    "prod-headphones",
+    "prod-lamp",
+    "prod-serum",
+    "prod-shoes",
+    "prod-tshirt",
+    "prod-watch",
+    "prod-yoga"
+  ],
+  "product_rows": [
+    "prod-headphones",
+    "prod-watch",
+    "prod-tshirt",
+    "prod-bag",
+    "prod-coffee",
+    "prod-lamp",
+    "prod-serum",
+    "prod-yoga",
+    "prod-shoes",
+    "prod-book"
+  ],
+  "action_ids": [
+    "40426ba9c18f29ddfd1b5cb24a3676a29f6629593d"
+  ],
+  "redirect_digest": true
+}

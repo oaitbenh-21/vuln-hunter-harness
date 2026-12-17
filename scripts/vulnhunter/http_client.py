@@ -112,6 +112,14 @@ class HttpClient:
         self.follow_redirects = follow_redirects
         self.allow_state_changing = allow_state_changing
         self.block_private_unless_scoped = block_private_unless_scoped
+        self.required_headers = {
+            str(k).strip(): str(v).strip()
+            for k, v in getattr(scope, "required_headers", {}).items()
+            if str(k).strip() and str(v).strip()
+        }
+        self.required_user_agent_contains = list(
+            getattr(scope, "required_user_agent_contains", []) or []
+        )
         self.limiter = RateLimiter(rps if rps is not None else scope.rps)
         self._opener = _build_opener(scope, verify_tls)
 
@@ -244,9 +252,19 @@ class HttpClient:
         timeout: float,
         max_body_bytes: int,
     ) -> Response:
-        hdrs = {"User-Agent": self.user_agent, "Accept": "*/*", "Connection": "close"}
+        ua = self.user_agent
+        missing_ua = [tok for tok in self.required_user_agent_contains if tok.lower() not in ua.lower()]
+        if missing_ua:
+            ua = f"{ua} ({' '.join(missing_ua)})"
+        hdrs = {"User-Agent": ua, "Accept": "*/*", "Connection": "close"}
         if headers:
             hdrs.update({k: v for k, v in headers.items()})
+        # Program-mandated headers are applied last and cannot be overridden or
+        # dropped by an agent or caller-supplied header map.
+        for name, value in self.required_headers.items():
+            for existing in [k for k in hdrs if k.lower() == name.lower()]:
+                del hdrs[existing]
+            hdrs[name] = value
         data = body.encode("utf-8") if isinstance(body, str) else body
         req = urllib.request.Request(url, method=method, headers=hdrs, data=data)
 

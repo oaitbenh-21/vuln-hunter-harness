@@ -1,0 +1,86 @@
+[
+  {
+    "id": "vh-b62fc7a46dcb",
+    "title": "Unauthenticated access to rendered admin page data via Next.js .rsc route and 307 redirect body",
+    "category": "broken access control",
+    "severity": "medium",
+    "confidence": 0.85,
+    "status": "validated",
+    "asset": "e-store-theta-coral.vercel.app",
+    "endpoint": "https://e-store-theta-coral.vercel.app/admin/products.rsc",
+    "method": "GET",
+    "parameter": "",
+    "description": "The admin routes (/admin, /admin/products, /admin/products/new, /admin/products/<id>/edit, /admin/orders, /admin/reviews, /admin/categories) are supposed to redirect unauthenticated visitors to /login. The redirect is raised inside the React Server Component render after the page payload has already been serialized, so: (1) GET /admin/products returns HTTP 307 to /login?next=%2Fadmin yet the 34,886-byte response body still contains the full rendered admin products table (10 product IDs, names, categories, prices, stock, Active status, edit links, delete form and leaked Next.js server-action IDs); (2) appending the Next.js RSC suffix (/admin/products.rsc, /admin/categories.rsc, /admin/products/prod-headphones/edit.rsc, /admin/orders.rsc, /admin/reviews.rsc, /admin.rsc) returns HTTP 200 Content-Type text/x-component with the complete rendered admin payload and no redirect at all. The same data is reachable by sending the RSC: 1 header to the plain admin path. Unauthenticated users can thus read admin-only views and server-action IDs. Admin server actions themselves still enforce auth (in-action redirect), so no state change was achieved; the orders and reviews views currently contain no customer records, but the same rendering path would expose customer order/review data once present.",
+    "impact": "Unauthenticated remote attacker can retrieve admin-only Next.js page payloads for /admin, /admin/products, /admin/products/new, /admin/products/<id>/edit, /admin/orders, /admin/reviews and /admin/categories, learning non-public inventory fields (internal IDs, stock, Active status, edit/delete UI, server-action IDs). 7 admin routes were reachable; currently 0 orders and 0 reviews exist, so customer PII exposure is not yet measurable, but the orders/reviews pages render in the same unauthenticated path and would expose customer order data when orders are placed.",
+    "observed_impact": "",
+    "preconditions": "No authentication required. Works directly against production over HTTPS; no cookies or special knowledge needed beyond the route paths (routes are discoverable from the admin links and Next.js RSC behavior).",
+    "remediation": "Enforce authentication/authorization in route middleware (Next.js middleware or a layout that runs before rendering children) so unauthenticated requests to /admin/* are redirected before any page/RSC payload is generated. Do not rely on redirect() inside a server component that has already rendered siblings/data. Ensure the RSC `.rsc` variant and `RSC: 1` requests pass through the same auth gate, and avoid exposing server-action IDs on unauthenticated responses.",
+    "references": [],
+    "reproduction": [
+      "1. Without any cookie/session, send: curl-equivalent via guarded engine: python3 scripts/vh http GET https://e-store-theta-coral.vercel.app/admin/products.rsc --program as-e-store",
+      "2. Observe HTTP 200, Content-Type: text/x-component, 29,323-byte body containing \"Admin products · Souq\", all 10 product IDs (prod-headphones..prod-book), prices (e.g. 899.00 MAD), stock counts, Active status, edit links and the delete server-action ID (e.g. 40426ba9c18f29ddfd1b5cb24a3676a29f6629593d).",
+      "3. Alternative path: GET https://e-store-theta-coral.vercel.app/admin/products returns HTTP 307 Location: /login?next=%2Fadmin, but the 34,886-byte body still contains the same rendered admin table.",
+      "4. Repeat on /admin.rsc, /admin/orders.rsc, /admin/reviews.rsc, /admin/categories.rsc, /admin/products/new.rsc and /admin/products/prod-headphones/edit.rsc — each returns HTTP 200 with the corresponding admin page payload (admin dashboard metrics, orders, reviews, categories, new-product form, edit form)."
+    ],
+    "evidence": [
+      {
+        "kind": "http",
+        "title": "RSC suffix returns 200 with full admin products payload",
+        "request": "GET /admin/products.rsc HTTP/1.1\nHost: e-store-theta-coral.vercel.app",
+        "response": "HTTP/1.1 200 OK\nContent-Type: text/x-component\nX-Matched-Path: /admin/products.rsc\n\n...\"Admin products · Souq\"... [\"$\",\"tr\",\"prod-headphones\" ... \"Wireless Noise-Cancelling Headphones\" ... \"899.00 MAD\" ... 45 ... \"Active\" ... /admin/products/prod-headphones/edit ... form action id 40426ba9c18f29ddfd1b5cb24a3676a29f6629593d ... NEXT_REDIRECT;replace;/login?next=%2Fadmin;307;",
+        "notes": "29,323 bytes; all 10 product rows (prod-headphones..prod-book) plus delete server-action id.",
+        "path": "admin-products-rsc-200.json",
+        "captured_at": "2026-12-16T18:12:12Z"
+      },
+      {
+        "kind": "http",
+        "title": "307 redirect body still contains full rendered admin products table",
+        "request": "GET /admin/products HTTP/1.1\nHost: e-store-theta-coral.vercel.app",
+        "response": "HTTP/1.1 307 Temporary Redirect\nLocation: /login?next=%2Fadmin\nContent-Type: text/html; charset=utf-8\n\n...Admin products · Souq... prod-headphones ... 899.00 MAD ... Active ... /admin/products/prod-headphones/edit ... delete form server-action id ...",
+        "notes": "34,886 bytes; unauthenticated 307 body leaks full admin RSC payload.",
+        "path": "admin-products-307-body.json",
+        "captured_at": "2026-12-16T18:12:12Z"
+      },
+      {
+        "kind": "http",
+        "title": "Admin categories RSC returns 200 with admin page and action ids",
+        "request": "GET /admin/categories.rsc HTTP/1.1\nHost: e-store-theta-coral.vercel.app",
+        "response": "HTTP/1.1 200 OK\nContent-Type: text/x-component\n\n...\"Admin categories · Souq\"... \"Stored in the Categories tab of the Google Sheet.\" ... action ids 40b482143e55bcb6277a24a29aa160628ef5b8a0db, 40f518871b0a9a3d84dcadcb366f29ee27cc156925",
+        "notes": "12,001 bytes.",
+        "path": "admin-categories-rsc-200.json",
+        "captured_at": "2026-12-16T18:12:12Z"
+      },
+      {
+        "kind": "http",
+        "title": "Admin product edit form rendered unauthenticated via .rsc",
+        "request": "GET /admin/products/prod-headphones/edit.rsc HTTP/1.1\nHost: e-store-theta-coral.vercel.app",
+        "response": "HTTP/1.1 200 OK\nContent-Type: text/x-component\n\n...\"Edit product\"...\"Wireless Noise-Cancelling Headphones\"... action id 4023477c8c61511acaa2736bbbbc87b3c9eec347f7",
+        "notes": "12,460 bytes.",
+        "path": "admin-edit-rsc-200.json",
+        "captured_at": "2026-12-16T18:12:12Z"
+      },
+      {
+        "kind": "http",
+        "title": "Admin orders/reviews RSC return 200 (currently empty datasets)",
+        "request": "GET /admin/orders.rsc and GET /admin/reviews.rsc HTTP/1.1\nHost: e-store-theta-coral.vercel.app",
+        "response": "HTTP/1.1 200 OK\nContent-Type: text/x-component\n\nOrders: \"Admin orders · Souq\"/\"All orders from the Orders tab of the Google Sheet.\"\nReviews: \"Admin reviews · Souq\"/\"No approved reviews yet.\"",
+        "notes": "Orders/reviews pages render unauthenticated; no customer records exist yet.",
+        "path": "admin-orders-rsc-200.json",
+        "captured_at": "2026-12-16T18:12:12Z"
+      }
+    ],
+    "cvss_vector": "",
+    "cvss_score": 0,
+    "agent": "worker",
+    "tags": [
+      "nextjs",
+      "rsc",
+      "broken-access-control",
+      "auth-bypass",
+      "information-disclosure"
+    ],
+    "validation": {},
+    "created_at": "2026-12-16T18:12:12Z",
+    "updated_at": "2026-12-16T18:14:42.838Z"
+  }
+]

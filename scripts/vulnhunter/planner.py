@@ -36,13 +36,25 @@ def _task(phase: str, module: str, description: str, priority: int, command: str
     )
 
 
+def _pattern_base_url(pattern: str) -> str:
+    """Return a concrete, scope-checkable base URL for a scope entry, or ''."""
+    p = (pattern or "").strip()
+    if not p or "*" in p or p.startswith("="):
+        return ""
+    if p.startswith(("http://", "https://")):
+        return p if p.endswith("/") else p + "/"
+    if "/" in p or ":" in p:
+        return ""
+    return f"https://{p}/"
+
+
 def build_plan(ws: Workspace, store: Store, scope: Scope) -> list[PlanTask]:
     assets: list[Asset] = store.load_assets()
     live_hosts = [a for a in assets if a.status and a.status < 500]
     tech: set[str] = set()
     for a in assets:
         tech.update(a.tech)
-    urls = [a.url for a in live_hosts] or [f"https://{p.lstrip('*.')}/" for p in scope.in_scope if "." in p]
+    urls = [a.url for a in live_hosts] or [u for u in (_pattern_base_url(p) for p in scope.in_scope) if u]
     primary = sorted(urls)[0] if urls else ""
 
     tasks: list[PlanTask] = [
