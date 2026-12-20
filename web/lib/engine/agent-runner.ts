@@ -318,7 +318,7 @@ async function prepareRun(options: AgentRunOptions): Promise<{ agent: string; ru
  */
 export function buildClaudeEnv(
   runModel: string | undefined,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   const model = validateModelId(runModel) || env.ANTHROPIC_MODEL;

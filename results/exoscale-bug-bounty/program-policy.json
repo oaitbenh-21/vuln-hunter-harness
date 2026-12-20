@@ -1,0 +1,241 @@
+{
+  "program": "Exoscale / Exoscale Bug Bounty",
+  "platform": "Intigriti",
+  "authorized": true,
+  "authorization_reference": "https://app.intigriti.com/researcher/programs/exoscale/excoscalebugbounty/detail",
+  "scope": {
+    "in_scope": [
+      "https://portal.exoscale.com/",
+      "https://api-*exoscale.com/v2",
+      "https://sos-*.exo.io",
+      "https://sks-*.exo.io",
+      "*.internal.exoscale.ch",
+      "https://www.exoscale.com/",
+      "https://community.exoscale.com/"
+    ],
+    "out_of_scope": [
+      "https://changelog.exoscale.com/",
+      "https://exoscalestatus.com/",
+      "https://academy.exoscale.com/",
+      "https://jobs.exoscale.com/"
+    ],
+    "rate_limits": {
+      "rps": 5.0,
+      "concurrency": 3,
+      "max_requests_per_minute": 120
+    }
+  },
+  "rules": [
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://portal.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://api-*exoscale.com/v2",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://sos-*.exo.io",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://sks-*.exo.io",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "*.internal.exoscale.ch",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://www.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "scope",
+      "classification": "explicit_permission",
+      "text": "https://community.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly in scope"
+    },
+    {
+      "category": "exclusions",
+      "classification": "explicit_prohibition",
+      "text": "https://changelog.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly out of scope"
+    },
+    {
+      "category": "exclusions",
+      "classification": "explicit_prohibition",
+      "text": "https://exoscalestatus.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly out of scope"
+    },
+    {
+      "category": "exclusions",
+      "classification": "explicit_prohibition",
+      "text": "https://academy.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly out of scope"
+    },
+    {
+      "category": "exclusions",
+      "classification": "explicit_prohibition",
+      "text": "https://jobs.exoscale.com/",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly out of scope"
+    },
+    {
+      "category": "rate_limits",
+      "classification": "conditional_permission",
+      "text": "rps=5.0, concurrency=3, max_requests_per_minute=120",
+      "source": "/home/oaitbenh/Public/vuln-hunter-harness/programs/exoscale-bug-bounty/scope.json",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "structured rate limit"
+    },
+    {
+      "category": "exclusions",
+      "classification": "explicit_prohibition",
+      "text": "Denial of service and destructive testing",
+      "source": "rules.md:5",
+      "confidence": "high",
+      "needs_review": false,
+      "reason": "explicitly prohibited"
+    },
+    {
+      "category": "eligible_vulnerabilities",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "prohibited_vulnerabilities",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "required_headers",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "authentication",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "third_party",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "automation",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "data_handling",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "safe_harbor",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    },
+    {
+      "category": "reporting",
+      "classification": "unknown",
+      "text": "not specified in program documentation — assume NOT permitted",
+      "source": "(silence)",
+      "confidence": "low",
+      "needs_review": true,
+      "reason": "missing instruction; do not infer permission from silence"
+    }
+  ],
+  "unknown_categories": [
+    "eligible_vulnerabilities",
+    "prohibited_vulnerabilities",
+    "required_headers",
+    "authentication",
+    "third_party",
+    "automation",
+    "data_handling",
+    "safe_harbor",
+    "reporting"
+  ],
+  "conflicts": [],
+  "generated_at": "2026-12-20T12:13:41Z"
+}
