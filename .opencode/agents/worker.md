@@ -7,8 +7,6 @@ tools:
   read: true
   glob: true
   grep: true
-  write: true
-  edit: true
   bash: true
   todowrite: true
   question: true

@@ -68,8 +68,17 @@ def make_client(ws: Workspace, scope: Scope, args: argparse.Namespace | None = N
             scope.rps = float(args.rps)
         if getattr(args, "insecure", False):
             cfg["http"]["verify_tls"] = False
+        if getattr(args, "profile", None):
+            cfg["safety"]["execution_profile"] = args.profile
     audit = AuditLog(ws.audit_path())
-    return client_from_config(scope, audit, cfg)
+    loader = None
+    try:
+        program_dir = resolve_program_dir(ws.root, ws.target, getattr(args, "program", None))
+        if (program_dir / "scope.md").exists() or (program_dir / "scope.json").exists():
+            loader = lambda: Scope.from_directory(program_dir)  # noqa: E731
+    except Exception:  # noqa: BLE001 - explicit scope below still applies
+        loader = None
+    return client_from_config(scope, audit, cfg, scope_loader=loader)
 
 
 def emit(args: argparse.Namespace, data: Any, human: str) -> None:
@@ -122,7 +131,9 @@ def cmd_scope(args: argparse.Namespace) -> int:
             f"Program: {scope.program or '-'} ({scope.platform or 'unknown platform'})",
             f"Authorized: {scope.authorized}",
             f"Authorization ref: {scope.authorization_reference or '-'}",
-            f"Rate limit: {scope.rps} rps / {scope.max_requests_per_minute} rpm, concurrency {scope.concurrency}",
+            f"Rate limit: {scope.rps} rps / {scope.max_requests_per_minute} rpm, concurrency {scope.concurrency}, max run requests {scope.max_requests_per_run or 'default'}",
+            f"Execution profile: {scope.execution_profile or 'active_safe (default)'}",
+            f"Local lab: {scope.local_lab}",
             f"In scope ({len(scope.in_scope)}): " + (", ".join(scope.in_scope) or "-"),
             f"Out of scope ({len(scope.out_of_scope)}): " + (", ".join(scope.out_of_scope) or "-"),
             f"Forbidden actions ({len(scope.forbidden_actions)}): " + (", ".join(scope.forbidden_actions) or "-"),
@@ -503,7 +514,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
     decisions: dict[str, int] = {}
     results = []
     for f in targets:
-        decision = validate_finding(f, scope, policy, findings, agent="validator")
+        decision = validate_finding(f, scope, policy, findings, agent="validator", ws=ws)
         tools.call(
             "record_validation",
             {
@@ -552,7 +563,13 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         if not item.get("asset") and item.get("endpoint"):
             item["asset"] = url_host(item["endpoint"])
         f = Finding.from_dict(item)
-        if f.status in ("candidate", "validated", "needs_review"):
+        # Ingest is a discovery input: never trust a caller-supplied validated /
+        # rejected / duplicate status or validation record.
+        if f.status in ("validated", "rejected", "duplicate"):
+            f.status = "candidate"
+        f.validation = {}
+        f.validation_history = []
+        if f.status in ("candidate", "needs_review", "informational"):
             decision = scope.check(f.endpoint or f.asset)
             if not decision.allowed:
                 print(f"[skip] {f.title}: {decision.reason}", file=sys.stderr)
@@ -686,6 +703,11 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--programs-dir", help="Override programs directory")
     common.add_argument("--results-dir", help="Override results directory")
     common.add_argument("--rps", type=float, help="Override requests per second")
+    common.add_argument(
+        "--profile",
+        choices=["passive", "active_safe", "controlled_proof"],
+        help="Execution profile (passive/active_safe allow safe methods only; controlled_proof allows explicitly approved state changes)",
+    )
     common.add_argument("--insecure", action="store_true", help="Disable TLS verification (risky)")
     common.add_argument("--json", action="store_true", help="Machine-readable JSON output")
     common.add_argument("-v", "--verbose", action="store_true")

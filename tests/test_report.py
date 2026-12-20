@@ -165,13 +165,63 @@ class MeasuredImpactAndValidationRenderingTests(unittest.TestCase):
 
 class ConfirmedOnlyTests(unittest.TestCase):
     def test_run_reports_only_validated(self):
+        from vulnhunter.evidence import EvidenceService
+
         store, ws = make_store()
-        confirmed = Finding(id="vh-confirmed", title="Confirmed XSS", category="xss", asset="a.com", status="validated")
+        confirmed = Finding(
+            id="vh-confirmed",
+            title="Confirmed XSS",
+            category="xss",
+            asset="a.com",
+            status="validated",
+            evidence=[Evidence(kind="http", title="proof", request="GET /?q=<svg>", response="200 reflected")],
+            validation={"decision": "confirmed", "reasoning": "verified"},
+        )
         candidate = Finding(id="vh-candidate", title="Candidate XSS", category="xss", asset="a.com", status="candidate")
         store.add_findings([confirmed, candidate])
+        EvidenceService(ws).attach_to_finding(confirmed)
+        store.replace_finding(confirmed)
         result = report_run(ws, store)
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["skipped_unconfirmed"], 1)
+
+    def test_run_refuses_tampered_or_unvalidated_evidence(self):
+        from vulnhunter.evidence import EvidenceService
+
+        store, ws = make_store()
+        forged = Finding(
+            id="vh-forged",
+            title="Forged XSS",
+            category="xss",
+            asset="a.com",
+            status="validated",
+            evidence=[Evidence(kind="http", title="proof", request="GET /", response="200")],
+            validation={"decision": "confirmed"},
+        )
+        store.add_findings([forged])
+        EvidenceService(ws).attach_to_finding(forged)
+        store.replace_finding(forged)
+        blob = ws.evidence_dir / forged.evidence[0].path.removeprefix("evidence/")
+        blob.chmod(0o644)
+        blob.write_bytes(b"tampered")
+        result = report_run(ws, store)
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["skipped_integrity"][0]["reason"], "evidence integrity failure")
+
+    def test_run_refuses_validated_status_without_canonical_validation(self):
+        store, ws = make_store()
+        forged = Finding(
+            id="vh-status-only",
+            title="Status only",
+            category="xss",
+            asset="a.com",
+            status="validated",
+            evidence=[Evidence(kind="http", title="proof", request="GET /", response="200")],
+        )
+        store.add_findings([forged])
+        result = report_run(ws, store)
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["skipped_integrity"][0]["reason"], "missing canonical confirmed validation")
 
 
 if __name__ == "__main__":

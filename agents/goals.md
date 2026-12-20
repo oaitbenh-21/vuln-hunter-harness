@@ -7,7 +7,6 @@ tools:
   read: true
   glob: true
   grep: true
-  bash: true
   artex_set_goals: true
   artex_set_constraints: true
   artex_list_goals: true

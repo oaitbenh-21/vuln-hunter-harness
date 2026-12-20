@@ -22,6 +22,19 @@ class Evidence:
     notes: str = ""
     path: str = ""
     captured_at: str = field(default_factory=utc_now)
+    # Immutable evidence-store metadata (backwards compatible defaults for
+    # legacy inline evidence; new captures are persisted and integrity-checked).
+    id: str = ""
+    sha256: str = ""
+    engagement: str = ""
+    finding_id: str = ""
+    task_id: str = ""
+    agent: str = ""
+    source: str = ""
+    provenance: str = ""
+    classification: str = "observed"  # observed | inferred | hypothesis
+    redacted: bool = False
+    retention: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -61,6 +74,7 @@ class Finding:
     agent: str = ""
     tags: list[str] = field(default_factory=list)
     validation: dict[str, Any] = field(default_factory=dict)
+    validation_history: list[dict[str, Any]] = field(default_factory=list)
     created_at: str = field(default_factory=utc_now)
     updated_at: str = field(default_factory=utc_now)
 

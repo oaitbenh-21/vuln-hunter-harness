@@ -7,14 +7,10 @@ tools:
   read: true
   glob: true
   grep: true
-  write: true
-  edit: true
   bash: true
   todowrite: true
   task: true
   question: true
-  webfetch: true
-  websearch: true
   artex_graph_overview: true
   artex_task_brief: true
   artex_list_goals: true

@@ -3,6 +3,7 @@
 ## Authorization
 
 authorized: true
+local_lab: true
 authorization_reference: ""
 program: "Juice Shop Assessment"
 platform: "private"

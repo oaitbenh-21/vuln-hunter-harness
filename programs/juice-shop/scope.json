@@ -2,6 +2,7 @@
   "program": "Juice Shop Assessment",
   "platform": "private",
   "authorized": true,
+    "local_lab": true,
   "authorization_reference": "",
   "in_scope": [
     "http://localhost:8089/",

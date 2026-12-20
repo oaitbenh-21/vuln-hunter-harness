@@ -13,9 +13,12 @@ import ipaddress
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 from urllib.parse import urlparse
+
+from .url_policy import TargetValidationError, normalize_target
 
 from .utils import (
     host_in_cidr,
@@ -37,6 +40,7 @@ class ScopeDecision:
     reason: str
     host: str = ""
     matched_pattern: str = ""
+    reason_code: str = ""
 
     def __bool__(self) -> bool:
         return self.allowed
@@ -45,6 +49,7 @@ class ScopeDecision:
         return {
             "allowed": self.allowed,
             "reason": self.reason,
+            "reason_code": self.reason_code,
             "host": self.host,
             "matched_pattern": self.matched_pattern,
         }
@@ -76,6 +81,15 @@ class Scope:
     deny_hosts: list[str] = field(default_factory=list)
     deny_cidrs: list[str] = field(default_factory=list)
     source_files: list[str] = field(default_factory=list)
+    # Execution profile and lifecycle controls. Empty profile means the engine
+    # chooses a safe default (active_safe unless a legacy caller explicitly
+    # enables state-changing methods).
+    execution_profile: str = ""
+    local_lab: bool = False
+    revoked: bool = False
+    revocation_reason: str = ""
+    authorization_expires_at: str = ""
+    max_requests_per_run: int = 0
 
     # -- parsing -----------------------------------------------------------
     @classmethod
@@ -124,6 +138,15 @@ class Scope:
                 )
                 scope.max_retries = int(meta.get("max_retries", scope.max_retries))
                 scope.timeout = float(meta.get("timeout", scope.timeout))
+                scope.execution_profile = meta.get("execution_profile", scope.execution_profile)
+                scope.local_lab = _as_bool(meta.get("local_lab", scope.local_lab), scope.local_lab)
+                scope.revoked = _as_bool(meta.get("revoked", scope.revoked), scope.revoked)
+                scope.revocation_reason = meta.get("revocation_reason", scope.revocation_reason)
+                scope.authorization_expires_at = meta.get(
+                    "authorization_expires_at", scope.authorization_expires_at
+                )
+                if "max_requests_per_run" in meta:
+                    scope.max_requests_per_run = int(meta["max_requests_per_run"])
 
         scope.in_scope = _clean_patterns(scope.in_scope)
         scope.out_of_scope = _clean_patterns(scope.out_of_scope)
@@ -146,6 +169,12 @@ class Scope:
             max_requests_per_minute=int(data.get("max_requests_per_minute", 120)),
             max_retries=int(data.get("max_retries", 2)),
             timeout=float(data.get("timeout", 15.0)),
+            execution_profile=str(data.get("execution_profile", "") or ""),
+            local_lab=bool(data.get("local_lab", False)),
+            revoked=bool(data.get("revoked", False)),
+            revocation_reason=str(data.get("revocation_reason", "") or ""),
+            authorization_expires_at=str(data.get("authorization_expires_at", "") or ""),
+            max_requests_per_run=int(data.get("max_requests_per_run", 0) or 0),
             notes=data.get("notes", ""),
             required_headers=_clean_headers(data.get("required_headers")),
             required_user_agent_contains=_clean_strings(
@@ -180,6 +209,12 @@ class Scope:
             "deny_hosts": list(self.deny_hosts),
             "deny_cidrs": list(self.deny_cidrs),
             "source_files": self.source_files,
+            "execution_profile": self.execution_profile,
+            "local_lab": self.local_lab,
+            "revoked": self.revoked,
+            "revocation_reason": self.revocation_reason,
+            "authorization_expires_at": self.authorization_expires_at,
+            "max_requests_per_run": self.max_requests_per_run,
         }
 
     # -- matching ----------------------------------------------------------
@@ -226,27 +261,57 @@ class Scope:
                 return True, pattern
         return False, ""
 
-    def check(self, target: str) -> ScopeDecision:
+    def authorization_status(self, now: datetime | None = None) -> tuple[bool, str, str]:
+        """Return ``(ok, reason_code, reason)`` for the program's authorization."""
+        if self.revoked:
+            reason = "authorization has been revoked"
+            if self.revocation_reason:
+                reason += f": {self.revocation_reason}"
+            return False, "authorization_revoked", reason
+        if not self.authorized:
+            return (
+                False,
+                "not_authorized",
+                "program is not marked authorized (set 'authorized: true' only after you have "
+                "explicit permission to test)",
+            )
+        if self.authorization_expires_at:
+            try:
+                raw = self.authorization_expires_at.strip()
+                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+            except ValueError:
+                return False, "invalid_configuration", "authorization_expires_at is not a valid ISO-8601 timestamp"
+            current = now or datetime.now(timezone.utc)
+            if current.tzinfo is None:
+                current = current.replace(tzinfo=timezone.utc)
+            if current >= parsed.astimezone(timezone.utc):
+                return False, "authorization_expired", f"authorization expired at {self.authorization_expires_at}"
+        return True, "ok", "authorized"
+
+    def check(self, target: str, *, now: datetime | None = None) -> ScopeDecision:
         """Return whether an outbound request to *target* (URL or host) is allowed."""
-        host, url = _target_parts(target)
+        try:
+            host, url = normalize_target(target)
+        except TargetValidationError as exc:
+            return ScopeDecision(False, f"could not parse target: {exc.reason}", "", "", exc.code)
         if not host:
-            return ScopeDecision(False, "could not parse target host", host)
+            return ScopeDecision(False, "could not parse target host", host, "", "invalid_target")
 
         excluded, pattern = self.is_excluded(host, url)
         if excluded:
-            return ScopeDecision(False, f"host matches out-of-scope pattern '{pattern}'", host, pattern)
+            return ScopeDecision(
+                False, f"host matches out-of-scope pattern '{pattern}'", host, pattern, "out_of_scope"
+            )
 
         denied, deny_reason = self._deny_match(host, url)
         if denied:
-            return ScopeDecision(False, deny_reason, host)
+            return ScopeDecision(False, deny_reason, host, "", "denied_host")
 
-        if not self.authorized:
-            return ScopeDecision(
-                False,
-                "program is not marked authorized (set 'authorized: true' only after you have "
-                "explicit permission to test)",
-                host,
-            )
+        ok, code, reason = self.authorization_status(now)
+        if not ok:
+            return ScopeDecision(False, reason, host, "", code)
 
         included, pattern = self.is_included(host, url)
         if not included:
@@ -258,13 +323,22 @@ class Scope:
                     "under any in-scope path prefix",
                     host,
                     host_pattern,
+                    "out_of_scope",
                 )
-            return ScopeDecision(False, "host is not covered by any in-scope pattern", host)
+            return ScopeDecision(
+                False, "host is not covered by any in-scope pattern", host, "", "out_of_scope"
+            )
 
-        if is_private_host(host) and not _explicitly_scoped(self.in_scope, host, url):
-            return ScopeDecision(False, "private/loopback target is not explicitly listed in scope", host)
+        if is_private_host(host) and not self.local_lab:
+            return ScopeDecision(
+                False,
+                "private/loopback target requires the explicit local_lab profile",
+                host,
+                pattern,
+                "private_target_requires_lab",
+            )
 
-        return ScopeDecision(True, f"in scope via '{pattern}'", host, pattern)
+        return ScopeDecision(True, f"in scope via '{pattern}'", host, pattern, "ok")
 
     def require(self, target: str) -> ScopeDecision:
         decision = self.check(target)
@@ -348,6 +422,12 @@ def _parse_meta(text: str) -> dict[str, str]:
             "max_rpm",
             "max_retries",
             "timeout",
+            "execution_profile",
+            "local_lab",
+            "revoked",
+            "revocation_reason",
+            "authorization_expires_at",
+            "max_requests_per_run",
         }:
             meta[key] = value
     return meta
@@ -403,20 +483,10 @@ def _parse_scoped_bullets(text: str, headings: tuple[str, ...]) -> list[str]:
 
 
 def _target_parts(target: str) -> tuple[str, str]:
-    target = (target or "").strip()
-    if not target:
+    try:
+        return normalize_target(target)
+    except TargetValidationError:
         return "", ""
-    if "://" in target:
-        try:
-            parsed = urlparse(target)
-        except ValueError:
-            return "", target
-        return normalize_host(parsed.hostname or ""), target
-    # bare host[:port][/path]
-    if target.startswith("//"):
-        return url_host("http:" + target), target
-    host = target.split("/", 1)[0]
-    return strip_port(host), target
 
 
 def _url_port(url: str) -> int | None:

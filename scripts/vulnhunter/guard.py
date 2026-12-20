@@ -1,10 +1,11 @@
 """Fail-closed network guard: DNS resolution, validation and connection pinning.
 
 Every byte the harness sends to a target goes through here. A hostname is resolved
-**once**, every resolved address is validated against the private/egress policy, and
-the connection is then dialled to the validated address directly (pinning) so a
+**once**, every resolved address is validated against the egress policy, and the
+connection is then dialled to the validated address directly (pinning) so a
 subsequent DNS rebind cannot redirect the connection after validation (TOCTOU
-defense). This is independent of any LLM — the engine enforces it mechanically.
+defense). Private/loopback addresses require an explicit local-lab scope; cloud
+metadata/link-local, multicast and unspecified addresses are always denied.
 """
 
 from __future__ import annotations
@@ -16,32 +17,75 @@ import urllib.request
 from typing import Any
 
 from .scope import Scope
-from .utils import is_private_host, strip_port
+from .utils import strip_port
 
 
 class GuardedConnectError(RuntimeError):
     """Raised when a connection is denied by the egress/scope guard."""
 
 
+def _unmap(ip: ipaddress.IPv4Address | ipaddress.IPv6Address):
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return ip.ipv4_mapped
+        value = int(ip)
+        if 1 < value < 2**32:
+            return ipaddress.IPv4Address(value)
+    return ip
+
+
+def validate_resolved_ip(scope: Scope | None, value: str) -> str | None:
+    """Validate one resolved IP address; return a denial reason or None."""
+    if scope is None:
+        return "scope is required for network access"
+    try:
+        raw = value.strip()
+        if raw.startswith("[") and raw.endswith("]"):
+            raw = raw[1:-1]
+        ip = _unmap(ipaddress.ip_address(raw.split("%", 1)[0]))
+    except ValueError:
+        return f"invalid resolved address {value!r}"
+
+    if ip.is_multicast:
+        return f"address {ip} is multicast"
+    if ip.is_unspecified:
+        return f"address {ip} is unspecified"
+    if ip.is_link_local:
+        return f"address {ip} is link-local/metadata and always denied"
+    if ip.is_reserved and not ip.is_loopback:
+        return f"address {ip} is reserved and denied"
+
+    local_lab = bool(getattr(scope, "local_lab", False))
+    if ip.is_loopback or ip.is_private:
+        if local_lab:
+            return None
+        return f"{ip} is private/reserved and requires an explicit local_lab scope"
+    return None
+
+
 def resolve_and_validate(scope: Scope, host: str, port: int) -> str:
     """Resolve ``host`` to one validated address to dial.
 
-    Raises :class:`GuardedConnectError` when the host is unparseable, fails to
-    resolve, or resolves to a private/reserved address that is not an explicitly
-    scoped local hostname (DNS-rebinding / SSRF defense). The caller is responsible
-    for having run ``scope.check`` on the URL first; this function enforces the
-    IP-level egress policy independently.
+    Every returned address must pass validation (mixed public/private DNS answers
+    are rejected). Literal IPs are validated too. The returned address is pinned
+    by the caller.
     """
     h = strip_port(host)
     if not h:
         raise GuardedConnectError("unparseable host")
+    if scope is None:
+        raise GuardedConnectError("scope is required for network access")
 
-    # Literal IP: return as-is (scope.check already authorized/denied it).
+    literal = None
     try:
-        ipaddress.ip_address(h)
-        return h
+        literal = ipaddress.ip_address(h)
     except ValueError:
         pass
+    if literal is not None:
+        reason = validate_resolved_ip(scope, str(literal))
+        if reason:
+            raise GuardedConnectError(reason)
+        return str(literal)
 
     try:
         infos = socket.getaddrinfo(h, port, type=socket.SOCK_STREAM)
@@ -50,16 +94,11 @@ def resolve_and_validate(scope: Scope, host: str, port: int) -> str:
     ips = [info[4][0] for info in infos]
     if not ips:
         raise GuardedConnectError(f"no address for {h}")
-
-    # Known-local hostnames are expected to resolve to private addresses and were
-    # already explicitly authorized by scope.check.
-    if h in ("localhost", "localhost.localdomain") or h.endswith(".local"):
-        return ips[0]
-
     for ip in ips:
-        if is_private_host(ip):
-            raise GuardedConnectError(f"{h} resolves to private/reserved address {ip}")
-    return ips[0]
+        reason = validate_resolved_ip(scope, str(ip))
+        if reason:
+            raise GuardedConnectError(f"{h} resolves to {ip}: {reason}")
+    return str(ips[0])
 
 
 def guarded_open_connection(
@@ -76,7 +115,7 @@ class _GuardedHTTPConnection(http.client.HTTPConnection):
         self._scope = scope
 
     def connect(self) -> None:
-        ip = resolve_and_validate(self._scope, self.host, self.port)
+        ip = resolve_and_validate(self._scope, self.host, self.port)  # type: ignore[arg-type]
         self.sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
         if self._tunnel_host:
             self._tunnel()
@@ -88,7 +127,7 @@ class _GuardedHTTPSConnection(http.client.HTTPSConnection):
         self._scope = scope
 
     def connect(self) -> None:
-        ip = resolve_and_validate(self._scope, self.host, self.port)
+        ip = resolve_and_validate(self._scope, self.host, self.port)  # type: ignore[arg-type]
         self.sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
         if self._tunnel_host:
             self._tunnel()

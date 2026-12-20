@@ -280,8 +280,30 @@ def run(
         threshold = severity_rank(min_severity)
         findings = [f for f in findings if severity_rank(f.severity) >= threshold]
 
-    # Only confirmed (independently validated) findings are reportable.
-    confirmed = [f for f in findings if f.status == "validated"]
+    # Only confirmed (independently validated) findings with intact captured
+    # evidence are reportable. Never report on an unvalidated assertion or a
+    # finding whose immutable evidence fails verification.
+    from .evidence import EvidenceService
+
+    service = EvidenceService(ws)
+    confirmed: list[Finding] = []
+    skipped_integrity: list[dict[str, object]] = []
+    for f in findings:
+        if f.status != "validated":
+            continue
+        if str((f.validation or {}).get("decision") or "") != "confirmed":
+            skipped_integrity.append({"id": f.id, "reason": "missing canonical confirmed validation"})
+            continue
+        if not f.evidence:
+            skipped_integrity.append({"id": f.id, "reason": "no captured evidence"})
+            continue
+        problems = service.verify_finding(f)
+        if problems:
+            skipped_integrity.append(
+                {"id": f.id, "reason": "evidence integrity failure", "problems": problems}
+            )
+            continue
+        confirmed.append(f)
     written: list[str] = []
     for f in confirmed:
         path = write_finding_report(ws, f, program=program, platform=platform, policy_refs=policy_refs)
@@ -292,7 +314,8 @@ def run(
         "reports": written,
         "index": str(index_path),
         "count": len(confirmed),
-        "skipped_unconfirmed": len(findings) - len(confirmed),
+        "skipped_unconfirmed": len(findings) - len(confirmed) - len(skipped_integrity),
+        "skipped_integrity": skipped_integrity,
     }
 
 

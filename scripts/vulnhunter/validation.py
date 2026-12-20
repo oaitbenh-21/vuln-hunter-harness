@@ -1,9 +1,13 @@
-"""Independent vulnerability validation.
+"""Canonical, fail-closed, independent vulnerability validation.
 
-Challenges findings produced by discovery agents. Produces one of six decisions and
-records the step-by-step reasoning plus evidence references. It never performs a
-network request — it only inspects already-captured evidence against scope and
-program policy, so it is fully independent of the discovery agent's conclusions.
+This is the single validation engine used by ``vh validate`` and the
+``artex_record_validation`` transition. It never performs a network request: it
+only inspects the finding, already-captured evidence, scope and program policy.
+
+The gate fails closed: missing scope, policy, authorisation, evidence, evidence
+integrity, measured impact, reproducibility or executable proof basis cannot
+produce ``confirmed``. A ``static-analysis-unexecuted`` finding is never
+confirmed.
 """
 
 from __future__ import annotations
@@ -26,6 +30,9 @@ DECISIONS = (
     "ineligible",
 )
 
+EXECUTED_PROOF_BASES = ("executed-live", "executed-lab")
+ALL_PROOF_BASES = EXECUTED_PROOF_BASES + ("static-analysis-unexecuted",)
+
 # Categories that are observations, not vulnerabilities, absent a real boundary
 # crossing. Used to flag a benign (false-positive) explanation.
 INFO_ONLY = {"misconfiguration", "information-disclosure", "info-disclosure", "tls", "cors"}
@@ -35,7 +42,7 @@ BOUNDARY = {
     "sqli", "sql-injection", "nosql-injection", "idor", "bola", "broken-access-control",
     "ssrf", "xxe", "ssti", "command-injection", "rce", "file-upload", "deserialization",
     "path-traversal", "lfi", "xss", "jwt", "auth-bypass", "prototype-pollution",
-    "open-redirect", "csrf", "business-logic", "race-condition",
+    "open-redirect", "csrf", "business-logic", "race-condition", "data-exposure", "pii",
 }
 
 
@@ -73,20 +80,37 @@ class ValidationDecision:
         }
 
 
+def _norm(value: str | None) -> str:
+    return " ".join((value or "").strip().lower().replace("-", " ").split())
+
+
 def _find_duplicate(finding: Finding, existing: list[Finding]) -> str | None:
-    key = (finding.endpoint or finding.asset, (finding.category or "").lower())
+    """Duplicate = same root cause (category), endpoint and parameter."""
+    endpoint = _norm(finding.endpoint or finding.asset)
+    category = _norm(finding.category)
+    parameter = _norm(finding.parameter)
     for other in existing:
         if other.id == finding.id:
             continue
-        other_key = (other.endpoint or other.asset, (other.category or "").lower())
-        if key == other_key:
-            return other.id
-        # same category + same parameter on a related endpoint is also a dup
-        if (finding.category or "").lower() == (other.category or "").lower() and (
-            finding.endpoint and other.endpoint and finding.endpoint in other.endpoint
+        if other.status == "rejected":
+            continue
+        if (
+            _norm(other.endpoint or other.asset) == endpoint
+            and _norm(other.category) == category
+            and _norm(other.parameter) == parameter
         ):
             return other.id
     return None
+
+
+def _evidence_problems(finding: Finding, service: Any) -> list[dict[str, str]]:
+    if service is None:
+        return [{"problem": "evidence store unavailable — cannot verify captured evidence integrity", "code": "evidence_store_missing"}]
+    try:
+        problems = service.verify_finding(finding)
+    except Exception as exc:  # noqa: BLE001 - verification must fail closed
+        return [{"problem": f"evidence verification failed: {exc}", "code": "evidence_verification_error"}]
+    return list(problems or [])
 
 
 def validate_finding(
@@ -95,32 +119,54 @@ def validate_finding(
     policy: ProgramPolicy | None = None,
     existing: list[Finding] | None = None,
     agent: str = "validator",
+    *,
+    ws: Any = None,
+    evidence_service: Any = None,
 ) -> ValidationDecision:
-    """Run the 10-step independent validation and return a decision."""
+    """Run the independent validation checklist and return one decision."""
     existing = existing or []
+    if evidence_service is None and ws is not None:
+        from .evidence import EvidenceService
+
+        evidence_service = EvidenceService(ws)
+
     target = finding.endpoint or finding.asset
-    checks: list[ValidationCheck] = []
     evidence_refs = [e.path or e.title for e in finding.evidence if (e.path or e.title)]
+    checks: list[ValidationCheck] = []
 
-    # 1. Affected asset in scope
-    in_scope = True
-    scope_reason = "no scope supplied — cannot verify"
-    if scope is not None:
-        d = scope.check(target)
-        in_scope = d.allowed
-        scope_reason = d.reason
-    checks.append(ValidationCheck("affected asset is in scope", in_scope, scope_reason))
+    # 1. Authorisation and scope.
+    if scope is None:
+        in_scope, scope_reason = False, "no scope supplied — cannot verify authorization or scope"
+    elif not scope.authorized:
+        in_scope, scope_reason = False, "program is not authorized"
+    elif not target:
+        in_scope, scope_reason = False, "finding has no endpoint or asset"
+    else:
+        try:
+            decision = scope.check(target)
+            in_scope, scope_reason = decision.allowed, decision.reason
+        except Exception as exc:  # noqa: BLE001 - malformed scope target fails closed
+            in_scope, scope_reason = False, f"scope check failed: {exc}"
+    checks.append(ValidationCheck("affected asset is authorized and in scope", in_scope, scope_reason))
 
-    # 2. Vulnerability eligible
-    eligible = True
-    elig_reason = "no policy supplied — assume eligible"
-    if policy is not None:
-        eligible, _needs_approval, refs = class_eligibility(policy, finding.category)
-        elig_reason = "eligible" if eligible else ("ineligible — " + (", ".join(refs) or "prohibited"))
-    checks.append(ValidationCheck("vulnerability class is eligible", eligible, elig_reason))
+    # 2. Policy eligibility (default deny; approval-gated classes are not approved by default).
+    if policy is None:
+        eligible, eligibility_reason = False, "no program policy supplied — default deny"
+    else:
+        is_eligible, needs_approval, refs = class_eligibility(policy, finding.category)
+        if not is_eligible:
+            eligible = False
+            eligibility_reason = "ineligible — " + (", ".join(refs) or "prohibited or unauthorized")
+        elif needs_approval:
+            eligible = False
+            eligibility_reason = "requires explicit operator approval; silence is not permission"
+        else:
+            eligible = True
+            eligibility_reason = "explicitly eligible — " + (", ".join(refs) or "policy")
+    checks.append(ValidationCheck("vulnerability class is eligible", eligible, eligibility_reason))
 
-    # 3. Original evidence present
-    has_evidence = bool(finding.evidence) or bool(finding.reproduction)
+    # 3. Original evidence present.
+    has_evidence = bool(finding.evidence)
     checks.append(
         ValidationCheck(
             "original evidence present",
@@ -129,33 +175,34 @@ def validate_finding(
         )
     )
 
-    # 4. No legitimate (benign) explanation
-    cat = (finding.category or "").lower()
-    is_info_only = cat in INFO_ONLY
-    has_boundary = cat in BOUNDARY or any(t.lower() in BOUNDARY for t in finding.tags)
-    benign_explanation = is_info_only and not has_boundary
-    checks.append(
-        ValidationCheck(
-            "no legitimate (benign) explanation",
-            not benign_explanation,
-            "benign observation (info-only category, no boundary crossing)" if benign_explanation else "category implies a security boundary",
-        )
+    # 4. Evidence integrity / ownership in the immutable evidence store.
+    ev_problems = _evidence_problems(finding, evidence_service) if has_evidence else []
+    integrity_ok = has_evidence and not ev_problems
+    integrity_reason = (
+        "all evidence records and blobs verified"
+        if integrity_ok
+        else ("; ".join(
+            f"{p.get('code', 'error')}: {p.get('problem', 'verification failed')}" for p in ev_problems
+        ) if ev_problems else "no evidence to verify")
     )
+    checks.append(ValidationCheck("evidence integrity verified", integrity_ok, integrity_reason))
 
-    # 5. Expected vs actual behavior described
-    has_expected = len((finding.description or "").strip()) >= 10
-    has_actual = len((finding.impact or "").strip()) >= 10
-    expected_actual = has_expected and has_actual
+    # 5. Expected vs actual behavior described.
+    description = (finding.description or "").strip()
+    impact = (finding.impact or "").strip()
+    measured = (finding.measured_impact or "").strip()
+    observed = (finding.observed_impact or "").strip()
+    expected_actual = len(description) >= 10 and bool(observed or measured or impact)
     checks.append(
         ValidationCheck(
             "expected vs actual behavior described",
             expected_actual,
-            "description and impact both present" if expected_actual else "missing description or impact",
+            "description and observed/impact behavior present" if expected_actual else "missing description or behavior",
         )
     )
 
-    # 6. Concrete security impact
-    has_impact = len((finding.impact or "").strip()) >= 20
+    # 6. Concrete security impact.
+    has_impact = len(impact) >= 20
     checks.append(
         ValidationCheck(
             "concrete security impact",
@@ -164,27 +211,63 @@ def validate_finding(
         )
     )
 
-    # 7. Reproducible
-    reproducible = has_evidence and (bool(finding.reproduction) or any(e.request for e in finding.evidence))
+    # 7. Quantified/measured impact (required for validated findings).
+    has_measured = len(measured) >= 8
     checks.append(
         ValidationCheck(
-            "reproducible",
+            "measured impact recorded with denominator",
+            has_measured,
+            measured if has_measured else "measured_impact missing or too generic",
+        )
+    )
+
+    # 8. Reproducibility.
+    request_response = any(
+        bool((e.request or "").strip()) and bool((e.response or "").strip() or (e.path or "").strip())
+        for e in finding.evidence
+    )
+    reproduction_steps = [str(r).strip() for r in finding.reproduction if str(r).strip()]
+    reproducible = has_evidence and integrity_ok and (request_response or bool(reproduction_steps))
+    checks.append(
+        ValidationCheck(
+            "reproducible from captured evidence",
             reproducible,
-            "request/response captured" if reproducible else "no reproducible request",
+            "request/response captured with reproduction path"
+            if reproducible
+            else "captured request/response or reproduction steps required",
         )
     )
 
-    # 8. Not a false positive
-    false_positive = benign_explanation and not has_impact
+    # 9. Proof basis: static analysis is never executable proof.
+    proof_basis = (finding.proof_basis or "").strip().lower()
+    proof_ok = proof_basis in EXECUTED_PROOF_BASES
+    if proof_ok:
+        proof_reason = f"executed proof: {proof_basis}"
+    elif proof_basis == "static-analysis-unexecuted":
+        proof_reason = "static analysis is unexecuted and cannot confirm a finding"
+    elif not proof_basis:
+        proof_reason = "proof_basis is missing; requirement: executed-live or executed-lab"
+    else:
+        proof_reason = f"unsupported proof_basis: {proof_basis}"
+    checks.append(ValidationCheck("proof basis is executed evidence", proof_ok, proof_reason))
+
+    # 10. No legitimate (benign) explanation.
+    category = _norm(finding.category)
+    tags = {_norm(t) for t in finding.tags}
+    boundary = category in {_norm(x) for x in BOUNDARY} or bool(tags & {_norm(x) for x in BOUNDARY})
+    info_only = category in {_norm(x) for x in INFO_ONLY} or bool(tags & {_norm(x) for x in INFO_ONLY})
+    benign_explanation = info_only and not boundary and not has_impact and not has_measured
     checks.append(
         ValidationCheck(
-            "not a false positive",
-            not false_positive,
-            "benign signal with no demonstrated impact" if false_positive else "no false-positive signal",
+            "no legitimate (benign) explanation",
+            not benign_explanation,
+            "benign observation (info-only category, no boundary crossing)"
+            if benign_explanation
+            else "category/evidence implies a security boundary",
         )
     )
 
-    # 9. Not a duplicate
+    # 11. Not a duplicate.
     dup_id = _find_duplicate(finding, existing)
     checks.append(
         ValidationCheck(
@@ -194,22 +277,38 @@ def validate_finding(
         )
     )
 
-    # 10. Decision
+    confirmed_ready = all(
+        (
+            in_scope,
+            eligible,
+            has_evidence,
+            integrity_ok,
+            expected_actual,
+            has_impact,
+            has_measured,
+            reproducible,
+            proof_ok,
+            not benign_explanation,
+            dup_id is None,
+        )
+    )
     if not in_scope:
         decision = "out_of_scope"
     elif not eligible:
         decision = "ineligible"
     elif dup_id is not None:
         decision = "duplicate"
-    elif false_positive or benign_explanation:
+    elif benign_explanation:
         decision = "false_positive"
-    elif not reproducible or not has_impact or not has_evidence:
+    elif not confirmed_ready:
         decision = "needs_more_evidence"
     else:
         decision = "confirmed"
 
     confidence = _confidence(decision, finding.confidence)
-    reasoning = "; ".join(f"{c.step}: {'PASS' if c.passed else 'FAIL'} ({c.reason})" for c in checks)
+    reasoning = "; ".join(
+        f"{c.step}: {'PASS' if c.passed else 'FAIL'} ({c.reason})" for c in checks
+    )
     return ValidationDecision(
         finding_id=finding.id,
         decision=decision,
@@ -222,16 +321,35 @@ def validate_finding(
 
 
 def _confidence(decision: str, base: float) -> float:
+    try:
+        base = float(base)
+    except (TypeError, ValueError):
+        base = 0.0
     if decision == "confirmed":
         return round(max(base, 0.85), 2)
     if decision == "needs_more_evidence":
         return round(min(max(base, 0.3), 0.8), 2)
-    return round(min(base, 0.1), 2)
+    return round(min(max(base, 0.0), 0.1), 2)
 
 
-def apply(finding: Finding, scope: Scope | None = None, policy: ProgramPolicy | None = None, existing: list[Finding] | None = None) -> Finding:
-    """Validate a finding in place, persisting the decision into its validation field."""
-    result = validate_finding(finding, scope, policy, existing)
+def apply(
+    finding: Finding,
+    scope: Scope | None = None,
+    policy: ProgramPolicy | None = None,
+    existing: list[Finding] | None = None,
+    *,
+    ws: Any = None,
+    evidence_service: Any = None,
+) -> Finding:
+    """Validate a finding in place, persisting the decision in ``validation``."""
+    result = validate_finding(
+        finding,
+        scope,
+        policy,
+        existing,
+        ws=ws,
+        evidence_service=evidence_service,
+    )
     finding.validation = result.to_dict()
     finding.status = _status_for(result.decision)
     finding.confidence = result.confidence

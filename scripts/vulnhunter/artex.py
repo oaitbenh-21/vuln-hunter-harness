@@ -25,11 +25,12 @@ from pathlib import Path
 from typing import Any
 
 from .config import Workspace
+from .evidence import EvidenceService
 from .models import Evidence, Finding
 from .scope import Scope
 from .storage import Store
 from .utils import ensure_dir, redact_secrets, utc_now, url_host, write_text
-from .validation import DECISIONS, _status_for
+from .validation import DECISIONS, _status_for, validate_finding
 
 
 SEVERITIES = ("critical", "high", "medium", "low", "informational")
@@ -849,10 +850,14 @@ class ArtexTools:
                 if args.get(field_name):
                     setattr(existing, field_name, _redact(str(args.get(field_name))))
             existing.confidence = max(existing.confidence, confidence)
+            EvidenceService(self.ws).attach_to_finding(
+                existing,
+                agent=self.agent,
+                task_id=str(args.get("task_id") or ""),
+                require_finding=True,
+            )
             existing.touch()
-            all_findings = self.store.load_findings()
-            all_findings = [existing if f.id == existing.id else f for f in all_findings]
-            self.store.save_findings(all_findings)
+            self.store.replace_finding(existing)
             self._ensure_graph_finding_node(existing, extra, update=True)
             return {
                 "finding_id": existing.id,
@@ -900,6 +905,13 @@ class ArtexTools:
                     f"similar finding {other.id} already exists for the same endpoint/parameter/category"
                 )
         self.store.upsert_finding(finding)
+        EvidenceService(self.ws).attach_to_finding(
+            finding,
+            agent=self.agent,
+            task_id=str(args.get("task_id") or ""),
+            require_finding=True,
+        )
+        self.store.replace_finding(finding)
         node_id = self._ensure_graph_finding_node(finding, extra, update=False)
         result = {
             "finding_id": finding.id,
@@ -937,6 +949,11 @@ class ArtexTools:
                         "notes",
                         "path",
                         "captured_at",
+                        "task_id",
+                        "source",
+                        "provenance",
+                        "classification",
+                        "retention",
                     }
                 }
                 if not data.get("kind"):
@@ -1429,47 +1446,81 @@ class ArtexTools:
         }
 
     def op_record_validation(self, args: dict[str, Any]) -> dict[str, Any]:
-        self._require_authorized()
+        """Record the canonical validation decision for a finding.
+
+        Only the ``validator`` role may call this. The decision is recomputed by
+        the deterministic fail-closed engine from scope, program policy and the
+        immutable evidence store; caller-supplied decisions/checks cannot promote
+        a finding on assertion alone.
+        """
+        if self.agent != "validator":
+            raise ArtexToolError("only the validator agent may record validation decisions")
         finding_id = str(args.get("finding_id") or "").strip()
-        decision = str(args.get("decision") or "").strip().lower()
-        reasoning = str(args.get("reasoning") or "").strip()
-        evidence_refs = _as_list(args.get("evidence_refs"))
-        checks = _as_list(args.get("checks"))
+        requested_decision = str(args.get("decision") or "").strip().lower()
         if not finding_id:
             raise ArtexToolError("finding_id is required")
-        if decision not in DECISIONS:
+        if requested_decision not in DECISIONS:
             raise ArtexToolError(f"decision must be one of {', '.join(DECISIONS)}")
-        if not reasoning:
-            raise ArtexToolError("reasoning is required")
         finding = self.store.get_finding(finding_id)
         if not finding:
             raise ArtexToolError(f"finding not found: {finding_id}")
+
+        previous_decision = str((finding.validation or {}).get("decision") or "").lower()
+        if previous_decision in ("out_of_scope", "ineligible") and requested_decision != previous_decision:
+            raise ArtexToolError(
+                f"prior '{previous_decision}' decision is final and cannot be upgraded to '{requested_decision}'"
+            )
+
+        program_dir = self.ws.program_dir
+        policy = None
+        if program_dir.exists():
+            from .policy import analyze_program
+
+            policy = analyze_program(program_dir)
+        existing = self.store.load_findings()
+        canonical = validate_finding(
+            finding,
+            self.scope,
+            policy,
+            existing,
+            agent=self.agent,
+            ws=self.ws,
+        )
+        if canonical.decision != requested_decision:
+            raise ArtexToolError(
+                "validation decision rejected: deterministic gate returned "
+                f"'{canonical.decision}', not '{requested_decision}'. {canonical.reasoning}"
+            )
+
+        decision_data = canonical.to_dict()
 
         def apply(graph: dict[str, Any]) -> dict[str, Any]:
             node_id = self.graph.new_id(graph)
             entry = {
                 "id": node_id,
                 "finding_id": finding.id,
-                "decision": decision,
-                "reasoning": _redact(reasoning),
-                "evidence_refs": [_redact(r) for r in evidence_refs],
-                "checks": checks,
+                "decision": canonical.decision,
+                "reasoning": _redact(canonical.reasoning),
+                "evidence_refs": [_redact(r) for r in canonical.evidence_refs],
+                "checks": _redact(decision_data["checks"]),
+                "confidence": canonical.confidence,
                 "agent": self.agent,
-                "created_at": utc_now(),
+                "created_at": canonical.created_at,
             }
             graph["validations"].append(entry)
             return {"id": node_id, "validation": entry, "finding_id": finding.id}
 
         result = self.graph.mutate(apply)
-        finding.validation = {
-            "decision": decision,
-            "reasoning": _redact(reasoning),
-            "evidence_refs": [_redact(r) for r in evidence_refs],
-            "agent": self.agent,
-        }
-        finding.status = _status_for(decision)
+        decision_data["validation_id"] = result["id"]
+        decision_data["reasoning"] = _redact(canonical.reasoning)
+        decision_data["evidence_refs"] = [_redact(r) for r in canonical.evidence_refs]
+        decision_data["checks"] = _redact(decision_data["checks"])
+        finding.validation = decision_data
+        finding.validation_history.append(dict(decision_data))
+        finding.status = _status_for(canonical.decision)
+        finding.confidence = canonical.confidence
         finding.touch()
-        self.store.upsert_finding(finding)
+        self.store.replace_finding(finding)
         return result
 
     def op_list_validations(self, args: dict[str, Any]) -> dict[str, Any]:

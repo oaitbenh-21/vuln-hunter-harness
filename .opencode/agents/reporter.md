@@ -8,7 +8,6 @@ tools:
   glob: true
   grep: true
   write: true
-  edit: true
   artex_node_detail: true
   artex_list_findings: true
   artex_graph_overview: true

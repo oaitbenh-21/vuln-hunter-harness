@@ -76,8 +76,8 @@ def introspect(client: HttpClient, endpoint: str, max_types: int = 400) -> dict[
         "status": resp.status,
         "introspection_enabled": enabled,
         "errors": data.get("errors") if isinstance(data, dict) else None,
-        "query_type": (schema or {}).get("queryType", {}).get("name") if schema else None,
-        "mutation_type": (schema or {}).get("mutationType", {}).get("name") if schema else None,
+        "query_type": (schema.get("queryType") or {}).get("name") if schema else None,
+        "mutation_type": (schema.get("mutationType") or {}).get("name") if schema else None,
         "types": {},
     }
     if not enabled:

@@ -37,7 +37,16 @@ mirrored in `types/index.ts`. Findings are stored as JSON at
       "response": "HTTP/1.1 302 Found\nLocation: //evil.example",
       "notes": "",
       "path": "",
-      "captured_at": "2026-12-14T00:00:00Z"
+      "captured_at": "2026-12-14T00:00:00Z",
+      "id": "ev-<content hash>",
+      "sha256": "<blob digest>",
+      "finding_id": "vh-<12 hex>",
+      "engagement": "juice-shop",
+      "agent": "worker",
+      "source": "vh_http",
+      "classification": "sensitive",
+      "redacted": true,
+      "retention": "standard"
     }
   ],
   "cvss_vector": "",
@@ -45,6 +54,7 @@ mirrored in `types/index.ts`. Findings are stored as JSON at
   "agent": "worker",
   "tags": [],
   "validation": {},
+  "validation_history": [],
   "created_at": "2026-12-14T00:00:00Z",
   "updated_at": "2026-12-14T00:00:00Z"
 }
@@ -71,6 +81,14 @@ mirrored in `types/index.ts`. Findings are stored as JSON at
 - `evidence[].kind` — `http | tls | dns | note | schema | screenshot`.
 - `evidence[].path` — relative path to a raw artifact under `results/<target>/evidence/`.
   Keep raw bodies out of the JSON; store them as artifacts and reference them.
+- Managed evidence records carry immutable `id`/`sha256` metadata and metadata
+  (`finding_id`, `engagement`, `agent`, `source`, `classification`, `redacted`,
+  `retention`) verified against the append-only manifest before validation/reporting.
+  Redact secrets, cookies, tokens and personal data before persistence; managed
+  blobs are content-addressed and read-only.
+- `validation` is the latest canonical validator decision; `validation_history` is
+  append-only and records every transition with its decision and evidence basis.
+  `out_of_scope` and `ineligible` decisions are final and cannot be overwritten.
 
 ## Rules
 
@@ -81,3 +99,15 @@ mirrored in `types/index.ts`. Findings are stored as JSON at
   do this; still verify before you hand a report to a human.
 - Severity follows the CVSS 3.1 mapping in `scripts/vulnhunter/cvss.py`. Do not
   inflate severity to make a finding "more impressive".
+
+## Canonical validation gate
+
+`vh validate <finding-id>` (and `validate_finding` in `validation.py`) fails closed.
+It requires an authorized scope, policy eligibility/approval for the finding class,
+intact managed evidence when the workspace is available, concrete impact,
+`measured_impact`, reproducibility, and `executed-live` or `executed-lab` proof.
+`static-analysis-unexecuted` can never be `confirmed`; benign/informational findings
+require an explicit non-exploitative impact basis; duplicate checks use normalized
+category + endpoint + parameter. Caller-supplied status/validation fields are not
+trusted during ingest or ARTEX transitions. Only the `validator` agent may record a
+validation decision, and reporting re-verifies the decision and evidence integrity.

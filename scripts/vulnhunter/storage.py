@@ -101,10 +101,10 @@ class Store:
                 old = by_id[f.id]
                 old.updated_at = utc_now()
                 old.confidence = max(old.confidence, f.confidence)
-                if f.status in ("validated", "needs_review", "rejected"):
-                    old.status = f.status
+                # Merge helper must never promote/transition validation state.
+                # Status/validation changes only flow through the dedicated
+                # validator transition (replace_finding via record_validation).
                 old.evidence.extend(f.evidence)
-                old.validation = f.validation or old.validation
                 by_id[f.id] = old
             else:
                 by_id[f.id] = f
@@ -124,9 +124,29 @@ class Store:
             existing = findings.get(finding.id)
             if existing:
                 finding.created_at = existing.created_at
+                finding.status = existing.status
+                finding.validation = existing.validation
+                finding.validation_history = list(existing.validation_history)
                 finding.evidence = existing.evidence + finding.evidence
             findings[finding.id] = finding
             self.save_findings(list(findings.values()))
+            return finding
+
+    def replace_finding(self, finding: Finding) -> Finding:
+        """Persist *finding* exactly (no evidence merge) under the store lock."""
+        with self.transaction():
+            findings = self.load_findings()
+            out: list[Finding] = []
+            replaced = False
+            for existing in findings:
+                if existing.id == finding.id:
+                    out.append(finding)
+                    replaced = True
+                else:
+                    out.append(existing)
+            if not replaced:
+                out.append(finding)
+            self.save_findings(out)
             return finding
 
     def get_finding(self, finding_id: str) -> Finding | None:
@@ -138,12 +158,25 @@ class Store:
         return matches[0] if len(matches) == 1 else None
 
     def save_evidence_file(self, finding_id: str, name: str, content: str) -> Path:
-        d = self.ws.evidence_dir / safe_filename(finding_id)
-        ensure_dir(d)
-        path = d / safe_filename(name)
-        write_text(path, content)
-        self._append_evidence(finding_id, name, len(content))
-        return path
+        """Persist an immutable evidence artifact and append its manifest entry.
+
+        Legacy helper retained for compatibility; new code should use
+        :class:`vulnhunter.evidence.EvidenceService` directly.
+        """
+        from .evidence import EvidenceService
+
+        record = EvidenceService(self.ws).store(
+            content,
+            finding_id=finding_id,
+            kind="artifact",
+            title=name,
+            name=name,
+            provenance="legacy-save-evidence-file",
+            source="storage",
+            redact=True,
+            require_finding=False,
+        )
+        return self.ws.evidence_dir / record.blob_path
 
     def _append_evidence(self, finding_id: str, name: str, size: int) -> None:
         """Append-only, ordered evidence manifest — durable and never overwritten."""

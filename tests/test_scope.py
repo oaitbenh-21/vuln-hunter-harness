@@ -11,11 +11,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 from vulnhunter.scope import Scope, ScopeDecision  # noqa: E402
 
 
-def scope(in_scope=None, out_of_scope=None, authorized=True) -> Scope:
+def scope(in_scope=None, out_of_scope=None, authorized=True, local_lab=False) -> Scope:
     return Scope(
         authorized=authorized,
         in_scope=list(in_scope or []),
         out_of_scope=list(out_of_scope or []),
+        local_lab=local_lab,
     )
 
 
@@ -66,12 +67,12 @@ class UrlNormalization(unittest.TestCase):
 
 class IpAndCidrMatching(unittest.TestCase):
     def test_cidr_in_scope(self):
-        s = scope(in_scope=["203.0.113.0/24"])
+        s = scope(in_scope=["203.0.113.0/24"], local_lab=True)
         self.assertTrue(s.check("http://203.0.113.5/").allowed)
         self.assertFalse(s.check("http://203.0.114.5/").allowed)
 
     def test_exact_ip(self):
-        s = scope(in_scope=["203.0.113.10"])
+        s = scope(in_scope=["203.0.113.10"], local_lab=True)
         self.assertTrue(s.check("http://203.0.113.10/").allowed)
         self.assertFalse(s.check("http://203.0.113.11/").allowed)
 
@@ -121,7 +122,7 @@ class PortRestriction(unittest.TestCase):
         self.assertFalse(s.check("https://example.com/").allowed)
 
     def test_url_pattern_restricts_port(self):
-        s = scope(in_scope=["http://localhost:8081/*"])
+        s = scope(in_scope=["http://localhost:8081/*"], local_lab=True)
         self.assertTrue(s.check("http://localhost:8081/x").allowed)
         self.assertFalse(s.check("http://localhost:8082/x").allowed)
 
@@ -133,8 +134,14 @@ class PrivateHostBlocking(unittest.TestCase):
         self.assertFalse(s.check("http://192.168.1.1/").allowed)
 
     def test_private_host_allowed_when_explicitly_scoped(self):
-        s = scope(in_scope=["127.0.0.1"], authorized=True)
+        s = scope(in_scope=["127.0.0.1"], authorized=True, local_lab=True)
         self.assertTrue(s.check("http://127.0.0.1/").allowed)
+
+    def test_private_host_requires_explicit_lab_profile(self):
+        s = scope(in_scope=["127.0.0.1"], authorized=True, local_lab=False)
+        d = s.check("http://127.0.0.1/")
+        self.assertFalse(d.allowed)
+        self.assertEqual(d.reason_code, "private_target_requires_lab")
 
 
 class Ipv6HostBlocking(unittest.TestCase):
@@ -159,7 +166,7 @@ class Ipv6HostBlocking(unittest.TestCase):
         self.assertFalse(s.check("http://[::ffff:192.168.1.1]/").allowed)
 
     def test_ipv6_explicitly_scoped_allowed(self):
-        s = scope(in_scope=["::1"], authorized=True)
+        s = scope(in_scope=["::1"], authorized=True, local_lab=True)
         self.assertTrue(s.check("http://[::1]/").allowed)
 
 

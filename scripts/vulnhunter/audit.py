@@ -34,6 +34,8 @@ class AuditLog:
         bytes_seen: int = 0,
         error: str = "",
         host: str = "",
+        reason_code: str = "",
+        profile: str = "",
     ) -> None:
         self.record(
             {
@@ -43,6 +45,8 @@ class AuditLog:
                 "host": host,
                 "allowed": allowed,
                 "reason": reason,
+                "reason_code": reason_code,
+                "profile": profile,
                 "status": status,
                 "bytes": bytes_seen,
                 "error": error,
