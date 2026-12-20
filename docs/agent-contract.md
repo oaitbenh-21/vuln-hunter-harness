@@ -15,7 +15,12 @@ contract should report "no finding" rather than produce an unverifiable claim.
 4. **No fabrication.** Never invent a reproduction step, HTTP response, screenshot,
    or impact. If you did not observe it, you did not observe it.
 5. **Rate limits and forbidden actions** from `rules.md` are hard constraints.
-6. **Redact.** Strip secrets, cookies, tokens, and personal data before anything
+6. **Policy default-deny.** Run `vh policy analyze`. Prohibited classes are never
+   tested; classes marked `requires_approval` are not run until the operator
+   explicitly approves them. Silence is never permission.
+7. **Candidates only.** Discovery agents record `candidate` findings only; only
+   `validator` promotes a finding to `validated`.
+8. **Redact.** Strip secrets, cookies, tokens, and personal data before anything
    reaches disk, a report, or a log.
 
 ## Delegation contract (planner → specialist)
@@ -25,9 +30,11 @@ A delegated task must state:
 - Program name and target label.
 - Exact in-scope URL(s) and permitted methods.
 - The hypothesis, expressed as a testable question.
-- Constraints: rate, available test accounts, forbidden actions.
+- Constraints: rate limits, required headers, available test accounts, forbidden
+  actions, and policy approval state for the class under test.
 - Required output: a finding (JSON, per `docs/findings-schema.md`) with evidence,
-  impact, confidence and reproduction steps — or an explicit "no finding" note.
+  measured impact, proof basis, confidence and reproduction steps — or an explicit
+  "no finding" note with what was tried.
 
 ## Output contract (specialist → planner)
 
@@ -42,19 +49,28 @@ A delegated task must state:
 `validator` (legacy name `code_review`) is the only agent that may promote a
 finding. It:
 
-1. Runs `vh validate` (the 7-question gate).
-2. Checks that evidence actually supports the claim.
-3. Considers alternative explanations and false positives.
+1. Runs `vh validate` (the deterministic independent validation gate: scope,
+   eligibility, evidence, expected vs actual, impact, reproducibility, duplicate,
+   proof basis) and reasons through the remaining adversarial checks itself.
+2. Re-reads captured evidence under `results/<target>/evidence/<finding-id>/` —
+   never re-tests the target.
+3. Considers alternative explanations and false positives, and checks duplicates
+   by root cause + endpoint + parameter.
 4. Records one decision: `confirmed`, `needs_more_evidence`, `false_positive`,
-   `duplicate`, `out_of_scope`, or `ineligible` (mapped to finding status).
-5. Never promotes a finding without reproducible evidence and a concrete impact.
+   `duplicate`, `out_of_scope`, or `ineligible` (mapped to finding status:
+   `validated`, `needs_review`, `rejected`, `duplicate`, `rejected`, `rejected`).
+5. Never promotes a finding without reproducible `executed-live`/`executed-lab`
+   evidence and concrete observed impact; `static-analysis-unexecuted` is never
+   `confirmed`.
 
 ## Report contract (reports)
 
 Reports are generated **only from validated findings**. Every report includes:
-title, severity, affected asset, endpoint, category, summary, preconditions,
-technical explanation, reproduction steps, evidence, impact, remediation,
-references, and confidence. See `docs/findings-schema.md` for the machine format.
+title, severity (with rationale and CVSS when supportable), affected asset,
+endpoint, category, summary, preconditions, technical explanation, reproduction
+steps, evidence, observed impact vs. potential impact, measured impact with
+denominator, proof basis, counterevidence, remediation, references, and
+confidence. See `docs/findings-schema.md` for the machine format.
 
 ## Stop conditions
 

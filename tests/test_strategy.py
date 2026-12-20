@@ -84,6 +84,44 @@ class MetadataTests(unittest.TestCase):
             self.assertNotIn("{host}", t.hypothesis)
 
 
+class HighValueClassCoverageTests(unittest.TestCase):
+    def test_catalog_covers_high_value_bounty_classes(self):
+        from vulnhunter.strategy import CATALOG
+
+        for name in (
+            "Authentication bypass",
+            "IDOR / broken object-level authorization",
+            "Server-side request forgery (SSRF)",
+            "Excessive data exposure",
+            "Mass assignment",
+            "Business logic abuse",
+            "Race condition",
+            "OAuth / OIDC misconfiguration",
+            "GraphQL abuse",
+            "Subdomain takeover",
+            "Secrets exposure in client code",
+            "CORS misconfiguration",
+        ):
+            self.assertIn(name, CATALOG)
+
+    def test_new_classes_generate_valid_tests(self):
+        policy = make_policy(
+            eligible=[
+                "Authentication bypass",
+                "Mass assignment",
+                "Business logic abuse",
+                "GraphQL abuse",
+                "CORS misconfiguration",
+            ]
+        )
+        tests = generate_strategy(policy, make_scope())
+        cats = {t.category for t in tests}
+        self.assertIn("Authentication bypass", cats)
+        for t in tests:
+            self.assertNotIn("{", t.hypothesis)
+            self.assertNotIn("{", t.method)
+
+
 class PrioritizationTests(unittest.TestCase):
     def test_tests_are_sorted_by_priority(self):
         tests = generate_strategy(make_policy(eligible=["SQL injection", "Information disclosure"]), make_scope())

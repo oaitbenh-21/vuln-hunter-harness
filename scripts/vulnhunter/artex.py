@@ -9,7 +9,7 @@ local per-target graph at ``results/<target>/artex/graph.json``.
 The tool semantics mirror ARTEX's ``agent/tools*.go`` where it matters for
 safety:
 
-* Findings are always created as ``candidate``; only ``code_review`` (via
+* Findings are always created as ``candidate``; only ``validator`` (via
   ``vh validate``) promotes a finding to ``validated``.
 * ``prove_goal`` refuses a fact whose source is ``target_response`` and refuses
   findings that are not ``validated``.
@@ -845,6 +845,9 @@ class ArtexTools:
                 existing.impact = str(args.get("impact"))
             if args.get("remediation"):
                 existing.remediation = str(args.get("remediation"))
+            for field_name in ("measured_impact", "proof_basis", "counterevidence", "confidence_rationale"):
+                if args.get(field_name):
+                    setattr(existing, field_name, _redact(str(args.get(field_name))))
             existing.confidence = max(existing.confidence, confidence)
             existing.touch()
             all_findings = self.store.load_findings()
@@ -870,6 +873,10 @@ class ArtexTools:
             parameter=str(args.get("parameter") or ""),
             description=_redact(str(args.get("description") or args.get("summary") or "")),
             impact=_redact(str(args.get("impact") or "")),
+            measured_impact=_redact(str(args.get("measured_impact") or "")),
+            proof_basis=_redact(str(args.get("proof_basis") or "")),
+            counterevidence=_redact(str(args.get("counterevidence") or "")),
+            confidence_rationale=_redact(str(args.get("confidence_rationale") or "")),
             preconditions=_redact(str(args.get("preconditions") or "")),
             remediation=_redact(str(args.get("remediation") or "")),
             references=references,
@@ -1073,7 +1080,7 @@ class ArtexTools:
                     raise ArtexToolError("linked finding record is missing")
                 if finding.status != "validated":
                     raise ArtexToolError(
-                        "only a validated finding can prove a goal; run code_review/vh validate first"
+                        "only a validated finding can prove a goal; run validator/vh validate first"
                     )
             else:
                 raise ArtexToolError(

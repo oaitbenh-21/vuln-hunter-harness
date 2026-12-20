@@ -125,6 +125,44 @@ class ProfessionalReportTests(unittest.TestCase):
         self.assertIn("never submitted automatically", md)
 
 
+class MeasuredImpactAndValidationRenderingTests(unittest.TestCase):
+    def test_measured_impact_and_proof_basis_rendered(self):
+        f = Finding(
+            title="IDOR on invoices",
+            category="idor",
+            severity="high",
+            asset="api.example.com",
+            measured_impact="3 of 20 invoice ids returned another tenant's rows; 17 denied.",
+            proof_basis="executed-live",
+            counterevidence="Only tested ids from the same region; cross-region pending.",
+        )
+        md = render_finding(f)
+        self.assertIn("## Measured impact", md)
+        self.assertIn("3 of 20 invoice ids returned another tenant's rows", md)
+        self.assertIn("**Proof basis:** executed-live", md)
+        self.assertIn("### Counterevidence considered", md)
+
+    def test_current_validation_schema_rendered(self):
+        f = Finding(title="XSS", category="xss", asset="a.com")
+        validation = {
+            "decision": "confirmed",
+            "confidence": 0.9,
+            "reasoning": "Reproduced live with a negative control.",
+            "checks": [
+                {"step": "scope", "passed": True, "reason": "host in scope"},
+                {"step": "proof_basis", "passed": True, "reason": "executed-live"},
+            ],
+            "evidence_refs": ["evidence/x/req.txt"],
+        }
+        f.validation = validation
+        md = render_finding(f)
+        self.assertIn("**Decision:** `confirmed`", md)
+        self.assertIn("| scope | pass | host in scope |", md)
+        self.assertIn("| proof_basis | pass | executed-live |", md)
+        self.assertIn("Reproduced live with a negative control.", md)
+        self.assertIn("evidence/x/req.txt", md)
+
+
 class ConfirmedOnlyTests(unittest.TestCase):
     def test_run_reports_only_validated(self):
         store, ws = make_store()

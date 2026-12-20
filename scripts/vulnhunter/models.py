@@ -47,6 +47,10 @@ class Finding:
     description: str = ""
     impact: str = ""
     observed_impact: str = ""
+    measured_impact: str = ""
+    proof_basis: str = ""
+    counterevidence: str = ""
+    confidence_rationale: str = ""
     preconditions: str = ""
     remediation: str = ""
     references: list[str] = field(default_factory=list)

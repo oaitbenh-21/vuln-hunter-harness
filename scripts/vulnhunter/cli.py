@@ -548,7 +548,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     for item in data:
         if not isinstance(item, dict):
             continue
-        item.setdefault("agent", args.agent or "web_hunter")
+        item.setdefault("agent", args.agent or "worker")
         if not item.get("asset") and item.get("endpoint"):
             item["asset"] = url_host(item["endpoint"])
         f = Finding.from_dict(item)
@@ -781,7 +781,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--agent", help="Agent name to attribute the finding to")
     sp.set_defaults(func=cmd_ingest)
 
-    sp = sub.add_parser("validate", parents=[common], help="Run the 7-question gate on findings")
+    sp = sub.add_parser("validate", parents=[common], help="Run the independent validation gate on findings")
     sp.add_argument("finding_id", nargs="?", default="")
     sp.add_argument("--all", action="store_true")
     sp.set_defaults(func=cmd_validate)

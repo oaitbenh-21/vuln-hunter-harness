@@ -12,14 +12,18 @@ from .utils import stable_id, utc_now
 
 
 AGENT_FOR_MODULE = {
-    "recon": "recon",
-    "dirs": "dir_finder",
-    "misconfig": "misconfiguration",
-    "web": "web_hunter",
-    "api": "api_hunter",
-    "graphql": "graphql_hunter",
-    "review": "code_review",
-    "report": "reports",
+    "scope": "planner",
+    "policy": "planner",
+    "strategy": "planner",
+    "recon": "worker",
+    "surface": "worker",
+    "dirs": "worker",
+    "misconfig": "worker",
+    "api": "worker",
+    "graphql": "worker",
+    "web": "pentest",
+    "review": "validator",
+    "report": "reporter",
 }
 
 
@@ -58,8 +62,10 @@ def build_plan(ws: Workspace, store: Store, scope: Scope) -> list[PlanTask]:
     primary = sorted(urls)[0] if urls else ""
 
     tasks: list[PlanTask] = [
-        _task("0-scope", "scope", "Confirm authorization, scope and rate limits in programs/<target>/.", 1,
+        _task("0-scope", "scope", "Confirm authorization, scope, rate limits and written rules in programs/<target>/.", 1,
               "python3 scripts/vh scope show"),
+        _task("0-policy", "policy", "Analyze program rules into policy (eligible/prohibited classes, approvals, required headers).", 1,
+              "python3 scripts/vh policy analyze"),
     ]
     if not assets:
         tasks.append(
@@ -77,15 +83,9 @@ def build_plan(ws: Workspace, store: Store, scope: Scope) -> list[PlanTask]:
               "python3 scripts/vh fingerprint --all", primary)
     )
     tasks.append(
-        _task("3-hardening", "misconfig", "Check security headers, CORS, cookies and TLS on live HTTPS assets.", 2,
-              "python3 scripts/vh misconfig --all", primary)
+        _task("2-strategy", "strategy", "Generate prioritized hypothesis-driven tests; review approval-gated classes with the operator.", 2,
+              "python3 scripts/vh strategy generate", primary)
     )
-
-    for a in live_hosts[:10]:
-        tasks.append(
-            _task("4-content", "dirs", f"Content discovery on {a.url} with rate limits and filtering.", 3,
-                  f"python3 scripts/vh dirs --url {a.url}", a.url)
-        )
 
     has_graphql = any("graphql" in u.lower() for u in urls) or any("GraphQL" in t or "GraphiQL" in t for t in tech)
     has_api = any(("api" in u.lower()) for u in urls) or any("Swagger" in t for t in tech)
@@ -96,22 +96,32 @@ def build_plan(ws: Workspace, store: Store, scope: Scope) -> list[PlanTask]:
         )
     if has_api:
         tasks.append(
-            _task("5-api", "api", "Fetch OpenAPI/Swagger and review auth, BOLA and mass-assignment surfaces.", 2,
+            _task("5-api", "api", "Fetch OpenAPI/Swagger and review auth, BOLA and mass-assignment surfaces.", 3,
                   "python3 scripts/vh api --all", primary)
         )
 
     tasks.append(
-        _task("6-web", "web", "Hypothesis-driven web testing: XSS, IDOR, access control, SSRF, logic flaws.", 2,
-              "python3 scripts/vh web --all", primary)
+        _task("6-web", "web", "Execute approved hypotheses from results/<target>/strategy.json via the guarded engine; record candidates in the graph.", 2,
+              "python3 scripts/vh artex task_brief", primary)
     )
     tasks.append(
-        _task("7-review", "review", "Independently validate every candidate finding with the 7-question gate.", 1,
-              "python3 scripts/vh review --all")
+        _task("7-review", "review", "Independently validate every candidate finding with the validation gate.", 1,
+              "python3 scripts/vh validate --all")
     )
     tasks.append(
         _task("8-report", "report", "Write submission-ready reports for validated findings.", 2,
               "python3 scripts/vh report --all --min-severity low")
     )
+    tasks.append(
+        _task("3-hardening", "misconfig", "Check security headers, CORS, cookies and TLS on live HTTPS assets.", 4,
+              "python3 scripts/vh misconfig --all", primary)
+    )
+
+    for a in live_hosts[:10]:
+        tasks.append(
+            _task("4-content", "dirs", f"Content discovery on {a.url} with rate limits and filtering.", 4,
+                  f"python3 scripts/vh dirs --url {a.url}", a.url)
+        )
 
     # preserve existing statuses by id
     existing = {t.id: t for t in store.load_plan()}

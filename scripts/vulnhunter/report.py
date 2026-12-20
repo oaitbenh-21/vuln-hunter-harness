@@ -59,6 +59,13 @@ def render_finding(finding: Finding, *, program: str = "", platform: str = "", p
         "",
         finding.description.strip() or "_No description provided._",
         "",
+        "## Measured impact",
+        "",
+        (finding.measured_impact or "").strip()
+        or "_Not measured — a finding without a measured (or explicitly bounded) impact is not submission-ready._",
+        "",
+        f"**Proof basis:** {finding.proof_basis.strip() or 'not stated (unexecuted claims must not be reported)'}",
+        "",
         "## Severity rationale",
         "",
         _severity_rationale(finding, severity, cvss),
@@ -87,7 +94,7 @@ def render_finding(finding: Finding, *, program: str = "", platform: str = "", p
         "",
         "### Observed impact",
         "",
-        observed or "_Not measured — do not report potential impact as achieved._",
+        observed or (finding.measured_impact or "").strip() or "_Not measured — do not report potential impact as achieved._",
         "",
         "### Potential impact",
         "",
@@ -97,6 +104,15 @@ def render_finding(finding: Finding, *, program: str = "", platform: str = "", p
         "impact (worst case). Do not report potential impact as already achieved, and do "
         "not invent affected users or exposed data.",
         "",
+    ]
+    if (finding.counterevidence or "").strip():
+        parts += [
+            "### Counterevidence considered",
+            "",
+            finding.counterevidence.strip(),
+            "",
+        ]
+    parts += [
         "## Remediation",
         "",
         finding.remediation.strip() or "_Remediation not yet provided._",
@@ -179,14 +195,25 @@ def _render_validation(validation: dict) -> str:
     if not validation:
         return ""
     lines = [f"**Decision:** `{validation.get('decision', 'unknown')}`"]
+    if validation.get("confidence") is not None:
+        lines.append(f"**Validation confidence:** {validation.get('confidence')}")
     checks = validation.get("checks") or []
     if checks:
         lines.append("")
-        lines.append("| # | Question | Result |")
-        lines.append("|---|---|---|")
-        for c in checks:
-            mark = "pass" if c.get("pass") else "FAIL"
-            lines.append(f"| {c.get('id')} | {c.get('question')} | {mark} |")
+        lines.append("| # | Check | Result | Evidence |")
+        lines.append("|---|---|---|---|")
+        for idx, check in enumerate(checks, 1):
+            step = check.get("step") or check.get("question") or ""
+            passed = check.get("passed", check.get("pass"))
+            mark = "pass" if passed else "FAIL"
+            reason = str(check.get("reason") or "").replace("|", "/")
+            lines.append(f"| {idx} | {step} | {mark} | {reason} |")
+    reasoning = (validation.get("reasoning") or "").strip()
+    refs = validation.get("evidence_refs") or []
+    if reasoning:
+        lines += ["", f"**Reasoning:** {reasoning}"]
+    if refs:
+        lines += ["", "**Evidence inspected:** " + ", ".join(f"`{r}`" for r in refs)]
     notes = validation.get("notes") or []
     if notes:
         lines.append("")

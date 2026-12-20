@@ -3,7 +3,7 @@ import { runVh, withProgram } from "../lib/vh_exec"
 
 export default tool({
   description:
-    "Run the deterministic 7-question validation gate on one finding (or all with all=true). Read-only with respect to the target: it reads captured evidence only, never re-tests.",
+    "Run the deterministic independent validation gate on one finding (or all with all=true). Read-only with respect to the target: it reads captured evidence only, never re-tests. Records confirmed/needs_more_evidence/false_positive/duplicate/out_of_scope/ineligible.",
   args: {
     finding_id: tool.schema.string().optional().describe("Finding id to validate"),
     all: tool.schema.boolean().optional().describe("Validate every candidate finding"),
