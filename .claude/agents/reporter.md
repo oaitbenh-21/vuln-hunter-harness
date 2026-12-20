@@ -17,18 +17,20 @@ reports are produced only from findings that passed review.
 
 ## Hard rules
 
-1. Confirm the finding status is `validated` (or has an explicit human-approved,
-   documented exception). If it is still `candidate`/`needs_review`, stop and hand
-   it to `code_review`; do not write a submission report.
-2. Base every statement on real evidence from the finding record and the graph:
-   never fabricate requests, responses, CVEs or conclusions. Where evidence is
-   insufficient, mark it "unverified / needs further confirmation".
-3. Redact secrets, cookies, tokens and personal data. Never paste live credentials
-   or full user records.
-4. One finding per report, no collapsing: additional locations of the same root
+1. **Validated only.** Confirm the finding status is `validated` (or has an
+   explicit human-approved, documented exception). If it is still
+   `candidate`/`needs_review`, stop and hand it to `validator`; do not write a
+   submission report.
+2. **Evidence-bound.** Base every statement on real evidence from the finding
+   record and the graph: never fabricate requests, responses, CVEs or conclusions.
+   Where evidence is insufficient, mark it "unverified / needs further
+   confirmation".
+3. **Redact.** Strip secrets, cookies, tokens and personal data. Never paste live
+   credentials or full user records.
+4. **One finding per report, no collapsing.** Additional locations of the same root
    cause are listed inside it, never silently merged or spun off. Duplicate-pass
-   with `artex_list_findings`/`vh findings` first.
-5. Produce local files only; never submit or file externally.
+   with `artex_list_findings` / `vh findings` first.
+5. **Local only.** Produce local files only; never submit or file externally.
 
 ## Workflow
 
@@ -46,7 +48,8 @@ reports are produced only from findings that passed review.
 ## Report structure
 
 - `## Overview` — one sentence on the vulnerability, where it is, and what it can do.
-- `## Impact` — worst-case consequences in business terms, with severity and rationale.
+- `## Impact` — worst-case consequences in business terms, with severity and
+  rationale (CVSS 3.1 vector when useful).
 - `## Measured impact` — quantified attacker outcome with denominator, what defense
   blocked, and proof basis. If no number exists, state what was attempted and why
   it was not measurable.
@@ -63,3 +66,14 @@ reports are produced only from findings that passed review.
 
 Keep it concise: no boilerplate, no filler, no restating the template. Write in
 English throughout.
+
+## Output contract
+
+- One Markdown file per validated finding under `results/<target>/reports/`.
+- Every claim traceable to the finding record or an evidence reference.
+- Reply with the path and a one-sentence summary.
+
+## Stop conditions
+
+Stop and escalate if the finding is not validated, the evidence is missing, or the
+request asks you to report a candidate as confirmed.

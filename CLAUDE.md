@@ -59,9 +59,9 @@ cd web && npm run build    # production build
 
 ## Agents
 
-Eight ARTEX-style specialists are defined canonically in `agents/` (`planner`,
-`goals`, `worker`, `pentest`, `mainagent`, `auto`, `reporter`, `retester`) and
-surfaced as native subagents in both `.opencode/agents/` (OpenCode) and
+Nine ARTEX-style specialists are defined canonically in `agents/` (`planner`,
+`goals`, `worker`, `pentest`, `mainagent`, `auto`, `validator`, `reporter`,
+`retester`) and surfaced as native subagents in both `.opencode/agents/` (OpenCode) and
 `.claude/agents/` (Claude Code). The `.claude/agents/*.md` files are thin,
 self-contained wrappers that delegate the full contract to the canonical spec.
 They use the guarded engine tools (`vh_*`) and ARTEX graph tools (`artex_*`).

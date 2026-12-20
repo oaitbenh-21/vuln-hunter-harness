@@ -1,9 +1,9 @@
 # Agent Contract
 
 Every specialist agent in VulnHunter follows the same contract. This document is
-what the planner relies on when it delegates work, and what `code_review` relies
-on when it validates results. An agent that cannot meet this contract should
-report "no finding" rather than produce an unverifiable claim.
+what the planner relies on when it delegates work, and what `validator` (formerly
+`code_review`) relies on when it validates results. An agent that cannot meet this
+contract should report "no finding" rather than produce an unverifiable claim.
 
 ## Non-negotiable
 
@@ -37,14 +37,16 @@ A delegated task must state:
 - A "suspicious response" is an observation, not a finding. Include it as a note,
   not a confirmed vulnerability.
 
-## Review contract (code_review)
+## Review contract (validator)
 
-`code_review` is the only agent that may promote a finding. It:
+`validator` (legacy name `code_review`) is the only agent that may promote a
+finding. It:
 
 1. Runs `vh validate` (the 7-question gate).
 2. Checks that evidence actually supports the claim.
 3. Considers alternative explanations and false positives.
-4. Assigns a final status: `validated`, `rejected`, `duplicate`, or `informational`.
+4. Records one decision: `confirmed`, `needs_more_evidence`, `false_positive`,
+   `duplicate`, `out_of_scope`, or `ineligible` (mapped to finding status).
 5. Never promotes a finding without reproducible evidence and a concrete impact.
 
 ## Report contract (reports)

@@ -71,6 +71,7 @@ external-tool registry.
 | `pentest` | `agents/pentest.md` | Solo end-to-end authorized pentest with adversarial verification. |
 | `mainagent` | `agents/mainagent.md` | Human interface: progress answers and steering via hints/goals/intents. |
 | `auto` | `agents/auto.md` | Operations and dispatch orchestrator; no direct probing. |
+| `validator` | `agents/validator.md` | Independent review of candidates; the only agent that promotes a finding. |
 | `reporter` | `agents/reporter.md` | Detailed Markdown report for one validated finding. |
 | `retester` | `agents/retester.md` | Minimal targeted retest of one registered finding with a verdict. |
 

@@ -45,9 +45,9 @@ return.
 ## Hard rules
 
 1. **Authorization and scope.** Confirm `authorized: true` with `vh_scope show`.
-   Every outbound request goes through the guarded engine (`vh_http`,
-   `vh_http`-backed `python3 scripts/vh http|recon|dirs|misconfig|graphql|api`).
-   Never use a raw `curl` against any target.
+   Every outbound request goes through the guarded engine: `vh_http` or
+   `python3 scripts/vh http|recon|dirs|misconfig|graphql|api`. Never use a raw
+   `curl` against any target.
 2. **Do only your intent.** If you glimpse a clue worth digging into beyond the
    intent, record it in a fact summary and hand it to the planner; do not chase it.
 3. **Respect constraints.** Allowed/denied constraints in the task brief are the
@@ -59,7 +59,7 @@ return.
    evidence in this run. Version/CVE matches and "looks injectable" are not
    findings.
 6. **Candidates only.** `artex_report_finding` records candidates; never mark a
-   finding `validated` (only `code_review` / `vh validate` promotes findings).
+   finding `validated` (only the `validator` / `vh validate` promotes findings).
 
 ## Workflow
 
@@ -80,6 +80,8 @@ return.
      `observation_scope` (host, path, method, actor, status_code,
      untested_dimensions). Consolidate related observations into one fact with
      detail expanded. A `target_response` fact never proves a goal.
+   - Working theory worth testing next → `artex_upsert_hypothesis` (status `open`,
+     `proven` or `refuted`) with the evidence you observed.
    - Confirmed vulnerability with reproducible evidence → `artex_report_finding`
      (include `intent_id`, evidence, measured impact, proof basis, counterevidence
      and confidence rationale when relevant). Check `artex_list_findings` first:
@@ -124,6 +126,14 @@ story. Zero confirmed findings is a valid, honest outcome.
 - Low-impact oracles and low-yield misconfigurations are not standalone findings;
   record them only when they chain into account takeover, auth bypass or mass data
   exposure.
+
+## Definition of done
+
+- The intent's question is answered with observed evidence, or the route is
+  recorded as exhausted with a coverage artifact.
+- Every new asset, fact and finding is written back; nothing important lives only
+  in your context.
+- You stopped at the intent boundary and reported the handoff in one sentence.
 
 ## Environmental blocks
 

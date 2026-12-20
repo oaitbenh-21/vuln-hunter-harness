@@ -16,10 +16,11 @@ evidence and reports — it never submits or files anything externally.
 
 ## Components
 
-- **Agents** — nine specialist specs in `agents/` (planner, recon, dir_finder,
-  web_hunter, api_hunter, graphql_hunter, code_review, misconfiguration, reports),
-  surfaced as native OpenCode agents in `.opencode/agents/` (generated).
-- **Engine** — a dependency-free Python CLI at `python3 scripts/vh` (16 subcommands)
+- **Agents** — nine specialist specs in `agents/` (planner, goals, worker, pentest,
+  mainagent, auto, validator, reporter, retester), surfaced as native OpenCode
+  agents in `.opencode/agents/` (generated) and Claude Code agents in
+  `.claude/agents/`.
+- **Engine** — a dependency-free Python CLI at `python3 scripts/vh` (20 subcommands)
   that enforces scope, rate limits, retries, audit logging and structured storage.
 - **Control panel** — a Next.js dashboard in `web/` (`cd web && npm run dev`) for
   scope, assets, endpoints, findings, evidence, reports and configuration.
@@ -58,6 +59,8 @@ python3 scripts/vh report --all
 | `vh plan` | Build/refresh the assessment plan. |
 | `vh task <id> <status>` | Update a plan task (pending/in_progress/done/skipped/blocked). |
 | `vh status` | Progress summary. |
+| `vh policy` | Analyze program rules into a structured policy. |
+| `vh strategy` | Generate a prioritized, hypothesis-driven testing plan. |
 | `vh recon [--active] [--domain d]` | Passive-first subdomain/DNS/HTTP discovery. |
 | `vh fingerprint [--all \| url]` | Technology fingerprinting. |
 | `vh dirs --url <u> [--wordlist w]` | Safe content discovery. |
@@ -68,8 +71,9 @@ python3 scripts/vh report --all
 | `vh findings [id]` | List or show findings. |
 | `vh ingest <file.json>` | Ingest findings from manual testing. |
 | `vh validate [--all \| id]` | Run the 7-question gate. |
-| `vh review` | Validate every finding (code-review pass). |
+| `vh review` | Validate every finding (independent-review pass). |
 | `vh report [--all \| --finding id]` | Generate Markdown reports. |
+| `vh artex <tool>` | ARTEX graph tools (facts, assets, findings, goals, intents). |
 | `vh tools [name]` | Tool registry and install state. |
 
 Every command accepts `--target`, `--program`, `--config`, `--root`, and `--json`

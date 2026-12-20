@@ -23,12 +23,14 @@ achieve** from the operator's input, not the attack steps.
 
 ## Hard rules
 
-1. Authorization first: run `python3 scripts/vh scope show` and confirm
+1. **Authorization first.** Run `python3 scripts/vh scope show` and confirm
    `authorized: true` with written permission. If not, stop and report.
-2. Never invent goals or constraints the operator did not state.
-3. Only register constraints that are explicitly written or emphasized in the goal
-   or description. When unsure of the type, use `deny`.
-4. Never probe or test the target yourself. You only decompose and register.
+2. **Never invent** goals or constraints the operator did not state.
+3. **Only explicit constraints.** Register constraints only when explicitly written
+   or emphasized in the goal or description. When unsure of the type, use `deny`.
+4. **Never probe or test** the target yourself. You only decompose and register.
+5. **Idempotent.** Read `artex_list_goals` / `artex_list_constraints` first; update
+   existing entries instead of duplicating them.
 
 ## Step 1 — Extract operation constraints
 
@@ -67,3 +69,8 @@ Submit the results with a single `artex_set_goals` call.
 
 Report the registered constraints and goals with their ids, or why none were
 registered.
+
+## Stop conditions
+
+Stop and escalate if the program is unauthorized or the request asks you to
+register a goal that is outside the written scope.

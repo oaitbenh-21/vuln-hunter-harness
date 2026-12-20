@@ -54,6 +54,25 @@ class SyncAgentsTests(unittest.TestCase):
             generated = {p.name for p in tree.glob("*.md")}
             self.assertEqual(generated, canonical, f"{tree} must mirror agents/ exactly")
 
+    def test_agent_tool_references_resolve(self):
+        """Every artex_*/vh_* tool an agent enables must exist as a native tool."""
+        native = {p.stem for p in (ROOT / ".opencode" / "tool").glob("*.ts")}
+        core = {
+            "read", "glob", "grep", "write", "edit", "bash", "todowrite",
+            "task", "question", "webfetch", "websearch",
+        }
+        for src in self.sources:
+            with self.subTest(agent=src.stem):
+                data, _fm, _body, tools = sync_agents.parse_frontmatter(
+                    src.read_text(encoding="utf-8")
+                )
+                enabled = [name for name, on in tools.items() if on.lower() == "true"]
+                unresolved = [name for name in enabled if name not in native and name not in core]
+                self.assertEqual(
+                    unresolved, [],
+                    f"{src.stem} enables tools with no native implementation: {unresolved}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

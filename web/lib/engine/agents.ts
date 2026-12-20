@@ -42,7 +42,7 @@ const LEGACY_AGENT_MAP: Record<string, string> = {
   web_hunter: "pentest",
   api_hunter: "pentest",
   graphql_hunter: "pentest",
-  code_review: "reporter",
+  code_review: "validator",
   reports: "reporter",
 };
 
